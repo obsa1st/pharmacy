@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isSignedIn() && userDoc().isActive == true;
+    }
+
+    function isAdmin() {
+      return isActiveUser() && userDoc().role == 'admin';
+    }
+
+    function isCashier() {
+      return isActiveUser() && userDoc().role == 'cashier';
+    }
+
+    // Users collection: Admin manages cashiers; users can read own profile
+    match /users/{uid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow create, update, delete: if isAdmin();
+    }
+
+    // App settings: All active staff can read; only Admin can edit
+    match /app_settings/{docId} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+
+    // Medicines & prices: Cashiers can read only; Admin can CRUD
+    match /medicines/{medId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Batches & stock: Cashiers can read only; Admin can CRUD
+    // Stock deductions from sales happen atomically in the `processSale` Cloud Function.
+    match /batches/{batchId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Sales: Admin reads all; Cashier reads/creates only their own sales
+    match /sales/{saleId} {
+      allow read: if isAdmin() || (isCashier() && resource.data.cashierId == request.auth.uid);
+      allow create: if isAdmin() || (isCashier() && request.resource.data.cashierId == request.auth.uid);
+      allow update, delete: if false; // Sales are immutable
+    }
+
+    // Suppliers & Purchase Orders: Admin only
+    match /suppliers/{supplierId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /purchase_orders/{poId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Audit Logs: Admin can read; active users can append; nobody can edit/delete
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isActiveUser();
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,75 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/app_providers.dart';
+import '../../widgets/sync_status_banner.dart';
+import 'cashier_pos_screen.dart';
+import 'cashier_sales_screen.dart';
+
+class CashierShell extends ConsumerStatefulWidget {
+  const CashierShell({super.key});
+
+  @override
+  ConsumerState<CashierShell> createState() => _CashierShellState();
+}
+
+class _CashierShellState extends ConsumerState<CashierShell> {
+  int _tabIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(currentUserProvider).valueOrNull;
+
+    final screens = const [
+      CashierPosScreen(),
+      CashierSalesScreen(),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_tabIndex == 0 ? 'Cashier POS' : 'My Daily Sales'),
+        actions: [
+          if (user != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Center(
+                child: Chip(
+                  label: Text(
+                    user.name,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  backgroundColor: Colors.white,
+                ),
+              ),
+            ),
+          IconButton(
+            tooltip: 'Sign Out',
+            icon: const Icon(Icons.logout),
+            onPressed: () => ref.read(authServiceProvider).signOut(),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          const SyncStatusBanner(),
+          Expanded(child: screens[_tabIndex]),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tabIndex,
+        onDestinationSelected: (i) => setState(() => _tabIndex = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.point_of_sale_outlined),
+            selectedIcon: Icon(Icons.point_of_sale),
+            label: 'Sell / Search',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long),
+            label: 'My Sales',
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,109 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/app_settings.dart';
+import '../models/app_user.dart';
+import '../models/audit_log.dart';
+import '../models/batch.dart';
+import '../models/medicine.dart';
+import '../models/purchase_order.dart';
+import '../models/sale.dart';
+import '../models/supplier.dart';
+import '../services/auth_service.dart';
+import '../services/backup_service.dart';
+import '../services/firestore_service.dart';
+import '../services/local_db_service.dart';
+import '../services/sync_service.dart';
+
+final authServiceProvider = Provider<AuthService>((ref) => AuthService());
+final firestoreServiceProvider =
+    Provider<FirestoreService>((ref) => FirestoreService());
+final backupServiceProvider = Provider<BackupService>((ref) => BackupService());
+
+final syncServiceProvider = ChangeNotifierProvider<SyncService>((ref) {
+  final service = SyncService();
+  service.init();
+  return service;
+});
+
+final authStateProvider = StreamProvider((ref) {
+  return ref.watch(authServiceProvider).authStateChanges;
+});
+
+final currentUserProvider = StreamProvider<AppUser?>((ref) {
+  final authUser = ref.watch(authStateProvider).valueOrNull;
+  if (authUser == null) return Stream.value(null);
+  return ref.watch(authServiceProvider).watchUserProfile(authUser.uid);
+});
+
+final appSettingsProvider = StreamProvider<AppSettings>((ref) {
+  return ref.watch(firestoreServiceProvider).watchSettings();
+});
+
+final medicinesProvider = StreamProvider<List<Medicine>>((ref) {
+  return ref.watch(firestoreServiceProvider).watchMedicines();
+});
+
+final batchesProvider = StreamProvider<List<MedicineBatch>>((ref) {
+  return ref.watch(firestoreServiceProvider).watchAllBatches();
+});
+
+/// Combines Firestore batches with local offline SQLite reservations so
+/// available quantities are immediately accurate even before sync completes.
+final effectiveBatchesProvider =
+    FutureProvider<List<MedicineBatch>>((ref) async {
+  final batches = ref.watch(batchesProvider).valueOrNull ?? [];
+  // Recompute whenever sync state changes (e.g. a sale is queued or synced)
+  ref.watch(syncServiceProvider);
+  final reserved =
+      await LocalDbService.instance.getReservedQuantitiesByBatch();
+
+  return batches.map((b) {
+    final resQty = reserved[b.id] ?? 0;
+    if (resQty == 0) return b;
+    final adjusted = (b.quantity - resQty).clamp(0, b.quantity);
+    return b.copyWith(quantity: adjusted);
+  }).toList();
+});
+
+final suppliersProvider = StreamProvider<List<Supplier>>((ref) {
+  return ref.watch(firestoreServiceProvider).watchSuppliers();
+});
+
+final purchaseOrdersProvider = StreamProvider<List<PurchaseOrder>>((ref) {
+  return ref.watch(firestoreServiceProvider).watchPurchaseOrders();
+});
+
+final allSalesProvider = StreamProvider<List<Sale>>((ref) {
+  return ref.watch(firestoreServiceProvider).watchAllSales();
+});
+
+final cashierSyncedSalesProvider =
+    StreamProvider.family<List<Sale>, String>((ref, cashierId) {
+  return ref.watch(firestoreServiceProvider).watchCashierSales(cashierId);
+});
+
+/// Merges synced Firestore sales + local pending/failed offline sales for a
+/// cashier so their daily sales list is always up to date offline and online.
+final cashierAllSalesProvider =
+    FutureProvider.family<List<Sale>, String>((ref, cashierId) async {
+  final synced =
+      ref.watch(cashierSyncedSalesProvider(cashierId)).valueOrNull ?? [];
+  ref.watch(syncServiceProvider);
+  final pending =
+      await LocalDbService.instance.getPendingSales(cashierId: cashierId);
+
+  final syncedIds = synced.map((s) => s.id).toSet();
+  final combined = [
+    ...pending.where((p) => !syncedIds.contains(p.id)),
+    ...synced,
+  ];
+  combined.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  return combined;
+});
+
+final cashiersProvider = StreamProvider<List<AppUser>>((ref) {
+  return ref.watch(firestoreServiceProvider).watchCashiers();
+});
+
+final auditLogsProvider = StreamProvider<List<AuditLog>>((ref) {
+  return ref.watch(firestoreServiceProvider).watchAuditLogs();
+});
