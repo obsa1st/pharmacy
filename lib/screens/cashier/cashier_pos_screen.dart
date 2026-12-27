@@ -21,7 +21,7 @@ class _CartLine {
     required this.quantity,
   });
 
-  double get lineTotal => medicine.sellingPrice * quantity;
+  double get lineTotal => medicine.effectiveSellingPrice * quantity;
 
   _CartLine copyWith({int? quantity}) => _CartLine(
     medicine: medicine,
@@ -145,7 +145,7 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                         ],
                       ),
                       subtitle: Text(
-                        '${med.genericName} • $currency${med.sellingPrice.toStringAsFixed(2)} / ${med.unit}\nStock: $totalStock ${med.unit}',
+                        '${med.genericName} • $currency${med.effectiveSellingPrice.toStringAsFixed(2)} / ${med.effectiveUnit}\nStock: $totalStock ${med.effectiveUnit}${med.soldByStrip ? 's' : ''}',
                       ),
                       isThreeLine: true,
                       trailing: ElevatedButton(
@@ -289,7 +289,7 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                       contentPadding: EdgeInsets.zero,
                       title: Text(line.medicine.name),
                       subtitle: Text(
-                        'Batch ${line.batch.batchNumber} • $currency${line.medicine.sellingPrice.toStringAsFixed(2)}',
+                        'Batch ${line.batch.batchNumber} • $currency${line.medicine.effectiveSellingPrice.toStringAsFixed(2)}${line.medicine.soldByStrip ? ' / strip' : ''}',
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -504,7 +504,8 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                                 batchId: l.batch.id,
                                 batchNumber: l.batch.batchNumber,
                                 quantity: l.quantity,
-                                unitPrice: l.medicine.sellingPrice,
+                                soldByStrip: l.medicine.soldByStrip,
+                                unitPrice: l.medicine.effectiveSellingPrice,
                                 costPrice: l.batch.costPrice,
                               ),
                             )

@@ -12,6 +12,20 @@ class Medicine {
   final int lowStockThreshold;
   final bool requiresPrescription;
   final DateTime updatedAt;
+  // Strip registration: a box contains [stripsPerBox] strips, each strip
+  // has [tabletsPerStrip] tablets and sells for [sellingPricePerStrip].
+  // Stock/sales quantity is counted in strips for such medicines.
+  final int stripsPerBox;
+  final int tabletsPerStrip;
+  final double sellingPricePerStrip;
+  final String boughtFrom; // supplier / where the drug was bought
+
+  bool get soldByStrip => stripsPerBox > 1;
+  double get effectiveSellingPrice =>
+      soldByStrip && sellingPricePerStrip > 0
+          ? sellingPricePerStrip
+          : sellingPrice;
+  String get effectiveUnit => soldByStrip ? 'Strip' : unit;
 
   const Medicine({
     required this.id,
@@ -25,6 +39,10 @@ class Medicine {
     required this.lowStockThreshold,
     required this.requiresPrescription,
     required this.updatedAt,
+    this.stripsPerBox = 1,
+    this.tabletsPerStrip = 0,
+    this.sellingPricePerStrip = 0,
+    this.boughtFrom = '',
   });
 
   factory Medicine.fromMap(Map<String, dynamic> map, String id) {
@@ -40,6 +58,11 @@ class Medicine {
       lowStockThreshold: (map['lowStockThreshold'] as num?)?.toInt() ?? 10,
       requiresPrescription: map['requiresPrescription'] as bool? ?? false,
       updatedAt: _parseDate(map['updatedAt']),
+      stripsPerBox: (map['stripsPerBox'] as num?)?.toInt() ?? 1,
+      tabletsPerStrip: (map['tabletsPerStrip'] as num?)?.toInt() ?? 0,
+      sellingPricePerStrip:
+          (map['sellingPricePerStrip'] as num?)?.toDouble() ?? 0.0,
+      boughtFrom: map['boughtFrom'] as String? ?? '',
     );
   }
 
@@ -55,6 +78,10 @@ class Medicine {
       'lowStockThreshold': lowStockThreshold,
       'requiresPrescription': requiresPrescription,
       'updatedAt': Timestamp.fromDate(updatedAt),
+      'stripsPerBox': stripsPerBox,
+      'tabletsPerStrip': tabletsPerStrip,
+      'sellingPricePerStrip': sellingPricePerStrip,
+      'boughtFrom': boughtFrom,
     };
   }
 
@@ -71,6 +98,10 @@ class Medicine {
       'lowStockThreshold': lowStockThreshold,
       'requiresPrescription': requiresPrescription,
       'updatedAt': updatedAt.toIso8601String(),
+      'stripsPerBox': stripsPerBox,
+      'tabletsPerStrip': tabletsPerStrip,
+      'sellingPricePerStrip': sellingPricePerStrip,
+      'boughtFrom': boughtFrom,
     };
   }
 
@@ -85,6 +116,10 @@ class Medicine {
     int? lowStockThreshold,
     bool? requiresPrescription,
     DateTime? updatedAt,
+    int? stripsPerBox,
+    int? tabletsPerStrip,
+    double? sellingPricePerStrip,
+    String? boughtFrom,
   }) {
     return Medicine(
       id: id,
@@ -98,6 +133,10 @@ class Medicine {
       lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
       requiresPrescription: requiresPrescription ?? this.requiresPrescription,
       updatedAt: updatedAt ?? this.updatedAt,
+      stripsPerBox: stripsPerBox ?? this.stripsPerBox,
+      tabletsPerStrip: tabletsPerStrip ?? this.tabletsPerStrip,
+      sellingPricePerStrip: sellingPricePerStrip ?? this.sellingPricePerStrip,
+      boughtFrom: boughtFrom ?? this.boughtFrom,
     );
   }
 

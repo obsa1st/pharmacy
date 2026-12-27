@@ -129,7 +129,9 @@ class _MedicinesInventoryScreenState
                           ],
                         ),
                         subtitle: Text(
-                          '${med.genericName} • $currency${med.sellingPrice.toStringAsFixed(2)} / ${med.unit}',
+                          med.soldByStrip
+                              ? '${med.genericName} • $currency${med.effectiveSellingPrice.toStringAsFixed(2)} / Strip • ${med.stripsPerBox} strips/box${med.tabletsPerStrip > 0 ? ' • ${med.tabletsPerStrip} tabs/strip' : ''}${med.boughtFrom.isNotEmpty ? '\nBought from: ${med.boughtFrom}' : ''}\nStock: $activeQty strips (${(activeQty / med.stripsPerBox).toStringAsFixed(1)} boxes)'
+                              : '${med.genericName} • $currency${med.sellingPrice.toStringAsFixed(2)} / ${med.unit}${med.boughtFrom.isNotEmpty ? '\nBought from: ${med.boughtFrom}' : ''}',
                         ),
                         trailing: PopupMenuButton<String>(
                           onSelected: (action) {
@@ -178,7 +180,7 @@ class _MedicinesInventoryScreenState
                                 dense: true,
                                 title: Text('Batch: ${batch.batchNumber}'),
                                 subtitle: Text(
-                                  'Qty: ${batch.quantity} • Exp: $expStr',
+                                  '${med.soldByStrip ? 'Qty: ${batch.quantity} strips' : 'Qty: ${batch.quantity}'} • Exp: $expStr${batch.boughtFrom.isNotEmpty ? '\nBought from: ${batch.boughtFrom}' : ''}',
                                 ),
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -266,6 +268,20 @@ class _MedicinesInventoryScreenState
       text: (existing?.lowStockThreshold ?? 10).toString(),
     );
     bool rxRequired = existing?.requiresPrescription ?? false;
+    final stripsPerBoxCtrl = TextEditingController(
+      text: (existing?.stripsPerBox ?? 1).toString(),
+    );
+    final tabletsPerStripCtrl = TextEditingController(
+      text: (existing?.tabletsPerStrip ?? 0).toString(),
+    );
+    final pricePerStripCtrl = TextEditingController(
+      text: existing != null && existing.sellingPricePerStrip > 0
+          ? existing.sellingPricePerStrip.toString()
+          : '',
+    );
+    final boughtFromCtrl = TextEditingController(
+      text: existing?.boughtFrom ?? '',
+    );
 
     await showDialog(
       context: context,
@@ -342,6 +358,54 @@ class _MedicinesInventoryScreenState
                     labelText: 'Low Stock Threshold',
                   ),
                 ),
+                const SizedBox(height: 12),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Register by Strip',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: stripsPerBoxCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Strips per Box',
+                          helperText: '1 = not sold by strip',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: tabletsPerStripCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Tablets per Strip',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: pricePerStripCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Selling Price per Strip',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: boughtFromCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Bought From (supplier / where you buy it)',
+                  ),
+                ),
                 SwitchListTile(
                   title: const Text('Requires Prescription (Rx)'),
                   value: rxRequired,
@@ -376,6 +440,13 @@ class _MedicinesInventoryScreenState
                       int.tryParse(thresholdCtrl.text.trim()) ?? 10,
                   requiresPrescription: rxRequired,
                   updatedAt: DateTime.now(),
+                  stripsPerBox:
+                      int.tryParse(stripsPerBoxCtrl.text.trim()) ?? 1,
+                  tabletsPerStrip:
+                      int.tryParse(tabletsPerStripCtrl.text.trim()) ?? 0,
+                  sellingPricePerStrip:
+                      double.tryParse(pricePerStripCtrl.text.trim()) ?? 0,
+                  boughtFrom: boughtFromCtrl.text.trim(),
                 );
                 await ref
                     .read(firestoreServiceProvider)
@@ -409,6 +480,10 @@ class _MedicinesInventoryScreenState
     );
     DateTime expiryDate =
         existing?.expiryDate ?? DateTime.now().add(const Duration(days: 365));
+    final boxesCtrl = TextEditingController(text: '');
+    final boughtFromCtrl = TextEditingController(
+      text: existing?.boughtFrom ?? med.boughtFrom,
+    );
 
     await showDialog(
       context: context,
@@ -427,10 +502,33 @@ class _MedicinesInventoryScreenState
                 decoration: const InputDecoration(labelText: 'Batch Number *'),
               ),
               const SizedBox(height: 8),
+              if (med.soldByStrip) ...[
+                TextField(
+                  controller: boxesCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: 'Boxes Received',
+                    helperText:
+                        '1 box = ${med.stripsPerBox} strips. Leave quantity empty to auto-fill strips.',
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               TextField(
                 controller: qtyCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Quantity *'),
+                decoration: InputDecoration(
+                  labelText: med.soldByStrip
+                      ? 'Quantity (strips) *'
+                      : 'Quantity *',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: boughtFromCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Bought From (supplier / where you buy it)',
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -466,7 +564,11 @@ class _MedicinesInventoryScreenState
             ElevatedButton(
               onPressed: () async {
                 final bNum = batchNumCtrl.text.trim();
-                final qty = int.tryParse(qtyCtrl.text.trim()) ?? -1;
+                var qty = int.tryParse(qtyCtrl.text.trim()) ?? -1;
+                final boxes = int.tryParse(boxesCtrl.text.trim()) ?? 0;
+                if (qty < 0 && med.soldByStrip && boxes > 0) {
+                  qty = boxes * med.stripsPerBox;
+                }
                 if (bNum.isEmpty || qty < 0) return;
 
                 final batch = MedicineBatch(
@@ -478,6 +580,7 @@ class _MedicinesInventoryScreenState
                   costPrice:
                       double.tryParse(costCtrl.text.trim()) ?? med.costPrice,
                   supplierId: existing?.supplierId ?? '',
+                  boughtFrom: boughtFromCtrl.text.trim(),
                   receivedAt: existing?.receivedAt ?? DateTime.now(),
                 );
                 await ref

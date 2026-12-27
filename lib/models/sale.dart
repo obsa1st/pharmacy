@@ -5,7 +5,8 @@ class SaleItem {
   final String medicineName;
   final String batchId;
   final String batchNumber;
-  final int quantity;
+  final int quantity; // strips, when soldByStrip is true
+  final bool soldByStrip;
   final double unitPrice;
   final double costPrice;
 
@@ -15,6 +16,7 @@ class SaleItem {
     required this.batchId,
     required this.batchNumber,
     required this.quantity,
+    this.soldByStrip = false,
     required this.unitPrice,
     required this.costPrice,
   });
@@ -30,6 +32,7 @@ class SaleItem {
       batchId: map['batchId'] as String? ?? '',
       batchNumber: map['batchNumber'] as String? ?? '',
       quantity: (map['quantity'] as num?)?.toInt() ?? 0,
+      soldByStrip: map['soldByStrip'] as bool? ?? false,
       unitPrice: (map['unitPrice'] as num?)?.toDouble() ?? 0.0,
       costPrice: (map['costPrice'] as num?)?.toDouble() ?? 0.0,
     );
@@ -42,6 +45,7 @@ class SaleItem {
       'batchId': batchId,
       'batchNumber': batchNumber,
       'quantity': quantity,
+      'soldByStrip': soldByStrip,
       'unitPrice': unitPrice,
       'costPrice': costPrice,
     };

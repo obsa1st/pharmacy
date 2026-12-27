@@ -91,7 +91,7 @@ class ReceiptScreen extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            '${item.medicineName} x${item.quantity} (B:${item.batchNumber})',
+                            '${item.medicineName} x${item.quantity}${item.soldByStrip ? ' strips' : ''} (B:${item.batchNumber})',
                           ),
                         ),
                         Text('$currency${item.lineTotal.toStringAsFixed(2)}'),
@@ -163,7 +163,7 @@ class ReceiptScreen extends ConsumerWidget {
       ..writeln('---');
     for (final item in sale.items) {
       buffer.writeln(
-        '${item.medicineName} x${item.quantity} = $currency${item.lineTotal.toStringAsFixed(2)}',
+        '${item.medicineName} x${item.quantity}${item.soldByStrip ? ' strips' : ''} = $currency${item.lineTotal.toStringAsFixed(2)}',
       );
     }
     buffer

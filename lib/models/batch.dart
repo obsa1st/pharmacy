@@ -8,6 +8,7 @@ class MedicineBatch {
   final DateTime expiryDate;
   final double costPrice;
   final String supplierId;
+  final String boughtFrom; // where this batch was bought (supplier name)
   final DateTime receivedAt;
 
   const MedicineBatch({
@@ -18,6 +19,7 @@ class MedicineBatch {
     required this.expiryDate,
     required this.costPrice,
     required this.supplierId,
+    this.boughtFrom = '',
     required this.receivedAt,
   });
 
@@ -59,6 +61,7 @@ class MedicineBatch {
       expiryDate: _parseDate(map['expiryDate']),
       costPrice: (map['costPrice'] as num?)?.toDouble() ?? 0.0,
       supplierId: map['supplierId'] as String? ?? '',
+      boughtFrom: map['boughtFrom'] as String? ?? '',
       receivedAt: _parseDate(map['receivedAt']),
     );
   }
@@ -71,6 +74,7 @@ class MedicineBatch {
       'expiryDate': Timestamp.fromDate(expiryDate),
       'costPrice': costPrice,
       'supplierId': supplierId,
+      'boughtFrom': boughtFrom,
       'receivedAt': Timestamp.fromDate(receivedAt),
     };
   }
@@ -84,6 +88,7 @@ class MedicineBatch {
       'expiryDate': expiryDate.toIso8601String(),
       'costPrice': costPrice,
       'supplierId': supplierId,
+      'boughtFrom': boughtFrom,
       'receivedAt': receivedAt.toIso8601String(),
     };
   }
@@ -94,6 +99,7 @@ class MedicineBatch {
     DateTime? expiryDate,
     double? costPrice,
     String? supplierId,
+    String? boughtFrom,
   }) {
     return MedicineBatch(
       id: id,
@@ -103,6 +109,7 @@ class MedicineBatch {
       expiryDate: expiryDate ?? this.expiryDate,
       costPrice: costPrice ?? this.costPrice,
       supplierId: supplierId ?? this.supplierId,
+      boughtFrom: boughtFrom ?? this.boughtFrom,
       receivedAt: receivedAt,
     );
   }
