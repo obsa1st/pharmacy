@@ -1,8 +1,10 @@
 import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+
 import '../core/constants/app_constants.dart';
 import '../models/sale.dart';
 import 'local_db_service.dart';
@@ -46,8 +48,11 @@ class SyncService extends ChangeNotifier {
 
   StreamSubscription<List<ConnectivityResult>>? _connSub;
   bool _syncLock = false;
+  bool _initialized = false;
 
   Future<void> init() async {
+    if (_initialized) return;
+    _initialized = true;
     final results = await Connectivity().checkConnectivity();
     final online = _hasConnection(results);
     final pending = await _localDb.getPendingCount();

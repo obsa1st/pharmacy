@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../providers/app_providers.dart';
 import '../../widgets/sync_status_banner.dart';
 import 'admin_dashboard_screen.dart';

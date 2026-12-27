@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+
 import '../core/constants/app_constants.dart';
 import '../models/app_user.dart';
 import 'firestore_service.dart';
@@ -40,7 +42,9 @@ class BackupService {
     final dir = await getTemporaryDirectory();
     final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
     final file = File('${dir.path}/pharmacy_backup_$timestamp.json');
-    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
+    await file.writeAsString(
+      const JsonEncoder.withIndent('  ').convert(payload),
+    );
 
     await _firestoreService.logAction(
       actor: actor,
@@ -50,10 +54,9 @@ class BackupService {
       details: 'Exported full JSON backup',
     );
 
-    await Share.shareXFiles(
-      [XFile(file.path)],
-      subject: 'Pharmacy Backup $timestamp',
-    );
+    await Share.shareXFiles([
+      XFile(file.path),
+    ], subject: 'Pharmacy Backup $timestamp');
 
     return file;
   }

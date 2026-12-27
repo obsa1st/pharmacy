@@ -34,7 +34,7 @@ An offline-first Android Pharmacy Management & Point-of-Sale app built with **Fl
 ## Setup Guide
 
 ### 1. Prerequisites
-- Install **Flutter SDK** (3.x) & Android Studio / Android SDK.
+- Install **Flutter SDK 3.47+** (verified with 3.50.4 / Dart 3.14.4) & Android Studio / Android SDK.
 - Install **Node.js 20+** and **Firebase CLI**:
   ```bash
   npm install -g firebase-tools

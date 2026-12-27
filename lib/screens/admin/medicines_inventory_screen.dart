@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../models/batch.dart';
 import '../../models/medicine.dart';
 import '../../providers/app_providers.dart';
@@ -41,7 +42,8 @@ class _MedicinesInventoryScreenState
                 hintText: 'Search medicine, generic name, or barcode...',
                 prefixIcon: Icon(Icons.search),
               ),
-              onChanged: (v) => setState(() => _search = v.toLowerCase().trim()),
+              onChanged: (v) =>
+                  setState(() => _search = v.toLowerCase().trim()),
             ),
           ),
           Expanded(
@@ -61,14 +63,19 @@ class _MedicinesInventoryScreenState
                 }
 
                 return ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 84, left: 12, right: 12),
+                  padding: const EdgeInsets.only(
+                    bottom: 84,
+                    left: 12,
+                    right: 12,
+                  ),
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final med = filtered[index];
-                    final medBatches = batches
-                        .where((b) => b.medicineId == med.id)
-                        .toList()
-                      ..sort((a, b) => a.expiryDate.compareTo(b.expiryDate));
+                    final medBatches =
+                        batches.where((b) => b.medicineId == med.id).toList()
+                          ..sort(
+                            (a, b) => a.expiryDate.compareTo(b.expiryDate),
+                          );
                     final activeQty = medBatches
                         .where((b) => !b.isExpired)
                         .fold<int>(0, (s, b) => s + b.quantity);
@@ -96,13 +103,16 @@ class _MedicinesInventoryScreenState
                               child: Text(
                                 med.name,
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.bold),
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                             if (med.requiresPrescription)
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.purple.shade50,
                                   borderRadius: BorderRadius.circular(6),
@@ -133,13 +143,20 @@ class _MedicinesInventoryScreenState
                           },
                           itemBuilder: (_) => const [
                             PopupMenuItem(
-                                value: 'add_batch', child: Text('Add Batch')),
+                              value: 'add_batch',
+                              child: Text('Add Batch'),
+                            ),
                             PopupMenuItem(
-                                value: 'edit', child: Text('Edit Medicine')),
+                              value: 'edit',
+                              child: Text('Edit Medicine'),
+                            ),
                             PopupMenuItem(
-                                value: 'delete',
-                                child: Text('Delete Medicine',
-                                    style: TextStyle(color: Colors.red))),
+                              value: 'delete',
+                              child: Text(
+                                'Delete Medicine',
+                                style: TextStyle(color: Colors.red),
+                              ),
+                            ),
                           ],
                         ),
                         children: [
@@ -155,29 +172,34 @@ class _MedicinesInventoryScreenState
                               final Color badgeColor = batch.isExpired
                                   ? Colors.red
                                   : batch.isExpiringSoon(alertDays)
-                                      ? Colors.orange
-                                      : Colors.green;
+                                  ? Colors.orange
+                                  : Colors.green;
                               return ListTile(
                                 dense: true,
                                 title: Text('Batch: ${batch.batchNumber}'),
                                 subtitle: Text(
-                                    'Qty: ${batch.quantity} • Exp: $expStr'),
+                                  'Qty: ${batch.quantity} • Exp: $expStr',
+                                ),
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 3),
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
                                       decoration: BoxDecoration(
-                                        color: badgeColor.withValues(alpha: 0.12),
+                                        color: badgeColor.withValues(
+                                          alpha: 0.12,
+                                        ),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(
                                         batch.isExpired
                                             ? 'EXPIRED'
                                             : batch.isExpiringSoon(alertDays)
-                                                ? 'EXPIRING'
-                                                : 'OK',
+                                            ? 'EXPIRING'
+                                            : 'OK',
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.bold,
@@ -188,8 +210,10 @@ class _MedicinesInventoryScreenState
                                     IconButton(
                                       icon: const Icon(Icons.edit, size: 18),
                                       onPressed: () => _showBatchDialog(
-                                          context, med,
-                                          existing: batch),
+                                        context,
+                                        med,
+                                        existing: batch,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -216,24 +240,31 @@ class _MedicinesInventoryScreenState
     );
   }
 
-  Future<void> _showMedicineDialog(BuildContext context,
-      {Medicine? existing}) async {
+  Future<void> _showMedicineDialog(
+    BuildContext context, {
+    Medicine? existing,
+  }) async {
     final actor = ref.read(currentUserProvider).valueOrNull;
     if (actor == null) return;
 
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final genericCtrl =
-        TextEditingController(text: existing?.genericName ?? '');
-    final catCtrl =
-        TextEditingController(text: existing?.category ?? 'General');
+    final genericCtrl = TextEditingController(
+      text: existing?.genericName ?? '',
+    );
+    final catCtrl = TextEditingController(
+      text: existing?.category ?? 'General',
+    );
     final unitCtrl = TextEditingController(text: existing?.unit ?? 'Pack');
     final barcodeCtrl = TextEditingController(text: existing?.barcode ?? '');
     final priceCtrl = TextEditingController(
-        text: existing != null ? existing.sellingPrice.toString() : '');
+      text: existing != null ? existing.sellingPrice.toString() : '',
+    );
     final costCtrl = TextEditingController(
-        text: existing != null ? existing.costPrice.toString() : '');
+      text: existing != null ? existing.costPrice.toString() : '',
+    );
     final thresholdCtrl = TextEditingController(
-        text: (existing?.lowStockThreshold ?? 10).toString());
+      text: (existing?.lowStockThreshold ?? 10).toString(),
+    );
     bool rxRequired = existing?.requiresPrescription ?? false;
 
     await showDialog(
@@ -260,8 +291,9 @@ class _MedicinesInventoryScreenState
                     Expanded(
                       child: TextField(
                         controller: catCtrl,
-                        decoration:
-                            const InputDecoration(labelText: 'Category'),
+                        decoration: const InputDecoration(
+                          labelText: 'Category',
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -285,8 +317,9 @@ class _MedicinesInventoryScreenState
                       child: TextField(
                         controller: priceCtrl,
                         keyboardType: TextInputType.number,
-                        decoration:
-                            const InputDecoration(labelText: 'Selling Price *'),
+                        decoration: const InputDecoration(
+                          labelText: 'Selling Price *',
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -294,8 +327,9 @@ class _MedicinesInventoryScreenState
                       child: TextField(
                         controller: costCtrl,
                         keyboardType: TextInputType.number,
-                        decoration:
-                            const InputDecoration(labelText: 'Cost Price *'),
+                        decoration: const InputDecoration(
+                          labelText: 'Cost Price *',
+                        ),
                       ),
                     ),
                   ],
@@ -304,8 +338,9 @@ class _MedicinesInventoryScreenState
                 TextField(
                   controller: thresholdCtrl,
                   keyboardType: TextInputType.number,
-                  decoration:
-                      const InputDecoration(labelText: 'Low Stock Threshold'),
+                  decoration: const InputDecoration(
+                    labelText: 'Low Stock Threshold',
+                  ),
                 ),
                 SwitchListTile(
                   title: const Text('Requires Prescription (Rx)'),
@@ -355,17 +390,23 @@ class _MedicinesInventoryScreenState
     );
   }
 
-  Future<void> _showBatchDialog(BuildContext context, Medicine med,
-      {MedicineBatch? existing}) async {
+  Future<void> _showBatchDialog(
+    BuildContext context,
+    Medicine med, {
+    MedicineBatch? existing,
+  }) async {
     final actor = ref.read(currentUserProvider).valueOrNull;
     if (actor == null) return;
 
-    final batchNumCtrl =
-        TextEditingController(text: existing?.batchNumber ?? '');
+    final batchNumCtrl = TextEditingController(
+      text: existing?.batchNumber ?? '',
+    );
     final qtyCtrl = TextEditingController(
-        text: existing != null ? existing.quantity.toString() : '');
+      text: existing != null ? existing.quantity.toString() : '',
+    );
     final costCtrl = TextEditingController(
-        text: (existing?.costPrice ?? med.costPrice).toString());
+      text: (existing?.costPrice ?? med.costPrice).toString(),
+    );
     DateTime expiryDate =
         existing?.expiryDate ?? DateTime.now().add(const Duration(days: 365));
 
@@ -373,9 +414,11 @@ class _MedicinesInventoryScreenState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setStateDlg) => AlertDialog(
-          title: Text(existing == null
-              ? 'Add Batch: ${med.name}'
-              : 'Edit Batch: ${existing.batchNumber}'),
+          title: Text(
+            existing == null
+                ? 'Add Batch: ${med.name}'
+                : 'Edit Batch: ${existing.batchNumber}',
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -451,7 +494,9 @@ class _MedicinesInventoryScreenState
   }
 
   Future<void> _confirmDeleteMedicine(
-      BuildContext context, Medicine med) async {
+    BuildContext context,
+    Medicine med,
+  ) async {
     final actor = ref.read(currentUserProvider).valueOrNull;
     if (actor == null) return;
     final confirmed = await showDialog<bool>(
@@ -461,8 +506,9 @@ class _MedicinesInventoryScreenState
         content: Text('Are you sure you want to delete "${med.name}"?'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),

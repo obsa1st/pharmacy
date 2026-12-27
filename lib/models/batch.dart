@@ -21,15 +21,34 @@ class MedicineBatch {
     required this.receivedAt,
   });
 
-  bool get isExpired => expiryDate.isBefore(DateTime.now());
+  // Expiry dates are picked as calendar dates (midnight), so compare by
+  // date: a batch expiring today is still usable today.
+  bool get isExpired {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final expiryDay = DateTime(
+      expiryDate.year,
+      expiryDate.month,
+      expiryDate.day,
+    );
+    return expiryDay.isBefore(today);
+  }
 
   bool isExpiringSoon(int alertDays) {
     if (isExpired) return false;
-    final cutoff = DateTime.now().add(Duration(days: alertDays));
-    return expiryDate.isBefore(cutoff);
+    return daysUntilExpiry <= alertDays;
   }
 
-  int get daysUntilExpiry => expiryDate.difference(DateTime.now()).inDays;
+  int get daysUntilExpiry {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final expiryDay = DateTime(
+      expiryDate.year,
+      expiryDate.month,
+      expiryDate.day,
+    );
+    return expiryDay.difference(today).inDays;
+  }
 
   factory MedicineBatch.fromMap(Map<String, dynamic> map, String id) {
     return MedicineBatch(

@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../models/sale.dart';
 import '../../providers/app_providers.dart';
 import 'receipt_screen.dart';
@@ -23,10 +24,13 @@ class CashierSalesScreen extends ConsumerWidget {
       data: (sales) {
         final now = DateTime.now();
         final todayStart = DateTime(now.year, now.month, now.day);
-        final todaySales =
-            sales.where((s) => s.createdAt.isAfter(todayStart)).toList();
-        final todayTotal =
-            todaySales.fold<double>(0.0, (s, e) => s + e.totalAmount);
+        final todaySales = sales
+            .where((s) => !s.createdAt.isBefore(todayStart))
+            .toList();
+        final todayTotal = todaySales.fold<double>(
+          0.0,
+          (s, e) => s + e.totalAmount,
+        );
 
         return Column(
           children: [
@@ -35,8 +39,10 @@ class CashierSalesScreen extends ConsumerWidget {
               color: Colors.teal.shade50,
               child: ListTile(
                 leading: const Icon(Icons.today, color: Colors.teal),
-                title: const Text("My Today's Sales",
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+                title: const Text(
+                  "My Today's Sales",
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
                 subtitle: Text('${todaySales.length} receipt(s) today'),
                 trailing: Text(
                   '$currency${todayTotal.toStringAsFixed(2)}',
@@ -59,9 +65,12 @@ class CashierSalesScreen extends ConsumerWidget {
                         final isSynced = sale.syncStatus == SyncStatus.synced;
                         return Card(
                           child: ListTile(
-                            title: Text(sale.receiptNumber,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold)),
+                            title: Text(
+                              sale.receiptNumber,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             subtitle: Text(
                               '${DateFormat('yyyy-MM-dd HH:mm').format(sale.createdAt)} • ${sale.paymentMethod.toUpperCase()}',
                             ),
@@ -72,7 +81,8 @@ class CashierSalesScreen extends ConsumerWidget {
                                 Text(
                                   '$currency${sale.totalAmount.toStringAsFixed(2)}',
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.bold),
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                                 Text(
                                   isSynced ? 'Synced' : 'Pending Sync',

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../models/app_settings.dart';
 import '../models/app_user.dart';
 import '../models/audit_log.dart';
@@ -14,8 +15,9 @@ import '../services/local_db_service.dart';
 import '../services/sync_service.dart';
 
 final authServiceProvider = Provider<AuthService>((ref) => AuthService());
-final firestoreServiceProvider =
-    Provider<FirestoreService>((ref) => FirestoreService());
+final firestoreServiceProvider = Provider<FirestoreService>(
+  (ref) => FirestoreService(),
+);
 final backupServiceProvider = Provider<BackupService>((ref) => BackupService());
 
 final syncServiceProvider = ChangeNotifierProvider<SyncService>((ref) {
@@ -29,9 +31,24 @@ final authStateProvider = StreamProvider((ref) {
 });
 
 final currentUserProvider = StreamProvider<AppUser?>((ref) {
-  final authUser = ref.watch(authStateProvider).valueOrNull;
+  final authAsync = ref.watch(authStateProvider);
+  if (authAsync.isLoading) return const Stream.empty();
+  if (authAsync.hasError) {
+    return Stream.error(authAsync.error!, authAsync.stackTrace);
+  }
+  final authUser = authAsync.valueOrNull;
   if (authUser == null) return Stream.value(null);
-  return ref.watch(authServiceProvider).watchUserProfile(authUser.uid);
+  // A signed-in Firebase user without a Firestore profile must not fall
+  // through to the login screen (they are still authenticated); surface it
+  // as an error so the app can offer sign-out instead of looping.
+  return ref.watch(authServiceProvider).watchUserProfile(authUser.uid).map((
+    profile,
+  ) {
+    if (profile == null) {
+      throw StateError('User profile not found. Contact your administrator.');
+    }
+    return profile;
+  });
 });
 
 final appSettingsProvider = StreamProvider<AppSettings>((ref) {
@@ -48,13 +65,13 @@ final batchesProvider = StreamProvider<List<MedicineBatch>>((ref) {
 
 /// Combines Firestore batches with local offline SQLite reservations so
 /// available quantities are immediately accurate even before sync completes.
-final effectiveBatchesProvider =
-    FutureProvider<List<MedicineBatch>>((ref) async {
+final effectiveBatchesProvider = FutureProvider<List<MedicineBatch>>((
+  ref,
+) async {
   final batches = ref.watch(batchesProvider).valueOrNull ?? [];
   // Recompute whenever sync state changes (e.g. a sale is queued or synced)
   ref.watch(syncServiceProvider);
-  final reserved =
-      await LocalDbService.instance.getReservedQuantitiesByBatch();
+  final reserved = await LocalDbService.instance.getReservedQuantitiesByBatch();
 
   return batches.map((b) {
     final resQty = reserved[b.id] ?? 0;
@@ -76,20 +93,25 @@ final allSalesProvider = StreamProvider<List<Sale>>((ref) {
   return ref.watch(firestoreServiceProvider).watchAllSales();
 });
 
-final cashierSyncedSalesProvider =
-    StreamProvider.family<List<Sale>, String>((ref, cashierId) {
+final cashierSyncedSalesProvider = StreamProvider.family<List<Sale>, String>((
+  ref,
+  cashierId,
+) {
   return ref.watch(firestoreServiceProvider).watchCashierSales(cashierId);
 });
 
 /// Merges synced Firestore sales + local pending/failed offline sales for a
 /// cashier so their daily sales list is always up to date offline and online.
-final cashierAllSalesProvider =
-    FutureProvider.family<List<Sale>, String>((ref, cashierId) async {
+final cashierAllSalesProvider = FutureProvider.family<List<Sale>, String>((
+  ref,
+  cashierId,
+) async {
   final synced =
       ref.watch(cashierSyncedSalesProvider(cashierId)).valueOrNull ?? [];
   ref.watch(syncServiceProvider);
-  final pending =
-      await LocalDbService.instance.getPendingSales(cashierId: cashierId);
+  final pending = await LocalDbService.instance.getPendingSales(
+    cashierId: cashierId,
+  );
 
   final syncedIds = synced.map((s) => s.id).toSet();
   final combined = [

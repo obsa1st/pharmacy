@@ -19,7 +19,8 @@ class AppConstants {
   // FCM topics
   static const String adminAlertsTopic = 'admin_alerts';
   static const String notificationChannelId = 'pharmacy_alerts';
-  static const String notificationChannelName = 'Pharmacy Stock & Expiry Alerts';
+  static const String notificationChannelName =
+      'Pharmacy Stock & Expiry Alerts';
 
   // Payment methods
   static const String paymentCash = 'cash';

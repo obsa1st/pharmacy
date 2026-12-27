@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../providers/app_providers.dart';
 
 class AdminDashboardScreen extends ConsumerWidget {
@@ -19,12 +20,17 @@ class AdminDashboardScreen extends ConsumerWidget {
 
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
-    final todaySales =
-        sales.where((s) => s.createdAt.isAfter(todayStart)).toList();
-    final todayRevenue =
-        todaySales.fold<double>(0.0, (sum, s) => sum + s.totalAmount);
-    final todayProfit =
-        todaySales.fold<double>(0.0, (sum, s) => sum + s.grossProfit);
+    final todaySales = sales
+        .where((s) => !s.createdAt.isBefore(todayStart))
+        .toList();
+    final todayRevenue = todaySales.fold<double>(
+      0.0,
+      (sum, s) => sum + s.totalAmount,
+    );
+    final todayProfit = todaySales.fold<double>(
+      0.0,
+      (sum, s) => sum + s.grossProfit,
+    );
 
     // Compute stock per medicine
     final stockByMed = <String, int>{};
@@ -39,8 +45,9 @@ class AdminDashboardScreen extends ConsumerWidget {
         .toList();
 
     final expiringBatches = batches
-        .where((b) =>
-            b.quantity > 0 && (b.isExpired || b.isExpiringSoon(alertDays)))
+        .where(
+          (b) => b.quantity > 0 && (b.isExpired || b.isExpiringSoon(alertDays)),
+        )
         .toList();
 
     final discrepancySales = sales.where((s) => s.stockDiscrepancy).toList();
@@ -50,9 +57,7 @@ class AdminDashboardScreen extends ConsumerWidget {
       children: [
         Text(
           settings?.pharmacyName ?? 'Pharmacy Overview',
-          style: Theme.of(context)
-              .textTheme
-              .titleLarge
+          style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
@@ -121,9 +126,7 @@ class AdminDashboardScreen extends ConsumerWidget {
         const SizedBox(height: 20),
         Text(
           'Low Stock Medicines',
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
+          style: Theme.of(context).textTheme.titleMedium
               ?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
@@ -151,7 +154,8 @@ class AdminDashboardScreen extends ConsumerWidget {
                 ),
                 title: Text(m.name),
                 subtitle: Text(
-                    'Threshold: ${m.lowStockThreshold} • ${m.category}'),
+                  'Threshold: ${m.lowStockThreshold} • ${m.category}',
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => onNavigateTab(1),
               ),

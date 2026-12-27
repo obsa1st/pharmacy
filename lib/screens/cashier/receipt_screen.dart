@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+
 import '../../models/sale.dart';
 import '../../providers/app_providers.dart';
 
@@ -42,7 +43,9 @@ class ReceiptScreen extends ConsumerWidget {
                   pharmacyName,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.bold),
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 if (address.isNotEmpty)
                   Text(address, textAlign: TextAlign.center),
@@ -50,7 +53,9 @@ class ReceiptScreen extends ConsumerWidget {
                 const SizedBox(height: 8),
                 Center(
                   child: Chip(
-                    label: Text(isSynced ? 'Synced' : 'Saved Offline (Pending Sync)'),
+                    label: Text(
+                      isSynced ? 'Synced' : 'Saved Offline (Pending Sync)',
+                    ),
                     backgroundColor: isSynced
                         ? Colors.green.shade100
                         : Colors.orange.shade100,
@@ -59,13 +64,16 @@ class ReceiptScreen extends ConsumerWidget {
                 const Divider(height: 24),
                 Text('Receipt #: ${sale.receiptNumber}'),
                 Text(
-                    'Date: ${DateFormat('yyyy-MM-dd HH:mm').format(sale.createdAt)}'),
+                  'Date: ${DateFormat('yyyy-MM-dd HH:mm').format(sale.createdAt)}',
+                ),
                 Text('Cashier: ${sale.cashierName}'),
                 if (sale.prescription != null &&
                     sale.prescription!.hasAnyInfo) ...[
                   const SizedBox(height: 8),
-                  const Text('Patient / Prescription:',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Patient / Prescription:',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   if (sale.prescription!.patientName.isNotEmpty)
                     Text('Patient: ${sale.prescription!.patientName}'),
                   if (sale.prescription!.patientPhone.isNotEmpty)
@@ -76,18 +84,21 @@ class ReceiptScreen extends ConsumerWidget {
                     Text('Rx #: ${sale.prescription!.prescriptionNumber}'),
                 ],
                 const Divider(height: 24),
-                ...sale.items.map((item) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                                '${item.medicineName} x${item.quantity} (B:${item.batchNumber})'),
+                ...sale.items.map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${item.medicineName} x${item.quantity} (B:${item.batchNumber})',
                           ),
-                          Text('$currency${item.lineTotal.toStringAsFixed(2)}'),
-                        ],
-                      ),
-                    )),
+                        ),
+                        Text('$currency${item.lineTotal.toStringAsFixed(2)}'),
+                      ],
+                    ),
+                  ),
+                ),
                 const Divider(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -107,13 +118,19 @@ class ReceiptScreen extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('TOTAL',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)),
+                    const Text(
+                      'TOTAL',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     Text(
                       '$currency${sale.totalAmount.toStringAsFixed(2)}',
                       style: const TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.bold),
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
@@ -121,10 +138,12 @@ class ReceiptScreen extends ConsumerWidget {
                 Text('Payment: ${sale.paymentMethod.toUpperCase()}'),
                 if (sale.paymentMethod == 'cash')
                   Text(
-                      'Tendered: $currency${sale.amountTendered.toStringAsFixed(2)} • Change: $currency${sale.changeDue.toStringAsFixed(2)}')
+                    'Tendered: $currency${sale.amountTendered.toStringAsFixed(2)} • Change: $currency${sale.changeDue.toStringAsFixed(2)}',
+                  )
                 else
                   Text(
-                      'Provider: ${sale.mobileMoneyProvider} • Ref: ${sale.mobileMoneyRef}'),
+                    'Provider: ${sale.mobileMoneyProvider} • Ref: ${sale.mobileMoneyRef}',
+                  ),
               ],
             ),
           ),
@@ -138,12 +157,14 @@ class ReceiptScreen extends ConsumerWidget {
       ..writeln(pharmacyName)
       ..writeln('Receipt: ${sale.receiptNumber}')
       ..writeln(
-          'Date: ${DateFormat('yyyy-MM-dd HH:mm').format(sale.createdAt)}')
+        'Date: ${DateFormat('yyyy-MM-dd HH:mm').format(sale.createdAt)}',
+      )
       ..writeln('Cashier: ${sale.cashierName}')
       ..writeln('---');
     for (final item in sale.items) {
       buffer.writeln(
-          '${item.medicineName} x${item.quantity} = $currency${item.lineTotal.toStringAsFixed(2)}');
+        '${item.medicineName} x${item.quantity} = $currency${item.lineTotal.toStringAsFixed(2)}',
+      );
     }
     buffer
       ..writeln('---')

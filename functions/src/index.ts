@@ -115,19 +115,36 @@ export const processSale = onCall(async (request) => {
     }
 
     let stockDiscrepancy = false;
-    const batchSnapshots = new Map<string, admin.firestore.DocumentSnapshot>();
 
+    // Aggregate quantities per batch first: if the same batch appears on
+    // multiple sale lines, updating it once per line from the same snapshot
+    // would overwrite the earlier deduction and under-decrement stock.
+    const qtyByBatch = new Map<string, number>();
     for (const item of sale.items) {
       const batchId = item.batchId as string;
-      if (!batchSnapshots.has(batchId)) {
-        const bRef = db.collection('batches').doc(batchId);
-        batchSnapshots.set(batchId, await txn.get(bRef));
+      const qtySold = Number(item.quantity);
+      if (!batchId || !Number.isInteger(qtySold) || qtySold <= 0) {
+        throw new HttpsError(
+          'invalid-argument',
+          'Each sale item needs a batchId and a positive integer quantity.',
+        );
+      }
+      qtyByBatch.set(batchId, (qtyByBatch.get(batchId) || 0) + qtySold);
+      if (item.medicineId) {
+        lowStockMedicineIds.add(item.medicineId as string);
       }
     }
 
-    for (const item of sale.items) {
-      const batchId = item.batchId as string;
-      const qtySold = Number(item.quantity || 0);
+    // Firestore transactions require all reads before any writes.
+    const batchSnapshots = new Map<string, admin.firestore.DocumentSnapshot>();
+    for (const batchId of qtyByBatch.keys()) {
+      batchSnapshots.set(
+        batchId,
+        await txn.get(db.collection('batches').doc(batchId)),
+      );
+    }
+
+    for (const [batchId, qtySold] of qtyByBatch) {
       const bSnap = batchSnapshots.get(batchId);
 
       if (bSnap && bSnap.exists) {
@@ -141,10 +158,6 @@ export const processSale = onCall(async (request) => {
         });
       } else {
         stockDiscrepancy = true;
-      }
-
-      if (item.medicineId) {
-        lowStockMedicineIds.add(item.medicineId as string);
       }
     }
 
@@ -196,10 +209,15 @@ async function checkAndNotifyLowStockForMedicines(medicineIds: string[]) {
       .where('medicineId', '==', medId)
       .get();
 
-    const totalStock = batchesSnap.docs.reduce(
-      (sum, doc) => sum + Number(doc.data().quantity || 0),
-      0,
-    );
+    // Expired stock cannot be sold, so it must not mask a low-stock alert.
+    // Expiry dates are calendar dates; allow a day of grace for timezones.
+    const expiredBefore = Date.now() - 86400 * 1000;
+    const totalStock = batchesSnap.docs.reduce((sum, doc) => {
+      const data = doc.data();
+      const exp: Date | undefined = data.expiryDate?.toDate?.();
+      if (exp && exp.getTime() < expiredBefore) return sum;
+      return sum + Number(data.quantity || 0);
+    }, 0);
 
     if (totalStock <= threshold) {
       alerts.push(`${med.name} (${totalStock} left)`);
@@ -243,9 +261,14 @@ export const dailyStockAndExpiryCheck = onSchedule('0 8 * * *', async () => {
     const b = bDoc.data();
     const qty = Number(b.quantity || 0);
     const medId = b.medicineId as string;
-    stockByMed.set(medId, (stockByMed.get(medId) || 0) + qty);
-
     const exp: Date | undefined = b.expiryDate?.toDate?.();
+
+    // Expired stock cannot be sold; don't count it towards low-stock.
+    const isExpired = exp != null && exp.getTime() < now.getTime() - 86400 * 1000;
+    if (!isExpired) {
+      stockByMed.set(medId, (stockByMed.get(medId) || 0) + qty);
+    }
+
     if (qty > 0 && exp && exp <= cutoff) {
       expiringCount++;
     }

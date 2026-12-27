@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+
 import '../core/constants/app_constants.dart';
 import '../firebase_options.dart';
 import '../models/app_user.dart';
@@ -20,11 +21,9 @@ class AuthService {
   }
 
   Stream<AppUser?> watchUserProfile(String uid) {
-    return _db
-        .collection(AppConstants.usersCol)
-        .doc(uid)
-        .snapshots()
-        .map((doc) {
+    return _db.collection(AppConstants.usersCol).doc(uid).snapshots().map((
+      doc,
+    ) {
       if (!doc.exists || doc.data() == null) return null;
       return AppUser.fromMap(doc.data()!, doc.id);
     });
@@ -66,7 +65,9 @@ class AuthService {
     final trimmedName = name.trim();
     final trimmedEmail = email.trim();
     if (trimmedName.isEmpty || trimmedEmail.isEmpty || password.length < 6) {
-      throw Exception('Name, valid email, and password (min 6 chars) are required.');
+      throw Exception(
+        'Name, valid email, and password (min 6 chars) are required.',
+      );
     }
 
     final adminUser = _auth.currentUser;

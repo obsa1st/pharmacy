@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../models/app_settings.dart';
 import '../../providers/app_providers.dart';
 
@@ -28,8 +29,9 @@ class AdminMoreScreen extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.settings, color: Colors.blue),
             title: const Text('App Settings'),
-            subtitle:
-                const Text('Pharmacy info, currency, tax, alert thresholds'),
+            subtitle: const Text(
+              'Pharmacy info, currency, tax, alert thresholds',
+            ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(
               context,
@@ -94,15 +96,18 @@ class _CashiersScreen extends ConsumerWidget {
               final c = cashiers[i];
               return Card(
                 child: SwitchListTile(
-                  title: Text(c.name,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('${c.email} • ${c.isActive ? "Active" : "Disabled"}'),
+                  title: Text(
+                    c.name,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    '${c.email} • ${c.isActive ? "Active" : "Disabled"}',
+                  ),
                   value: c.isActive,
                   onChanged: (val) async {
-                    await ref.read(authServiceProvider).toggleCashierActive(
-                          uid: c.uid,
-                          isActive: val,
-                        );
+                    await ref
+                        .read(authServiceProvider)
+                        .toggleCashierActive(uid: c.uid, isActive: val);
                   },
                 ),
               );
@@ -114,7 +119,9 @@ class _CashiersScreen extends ConsumerWidget {
   }
 
   Future<void> _showCreateCashierDialog(
-      BuildContext context, WidgetRef ref) async {
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
     final passCtrl = TextEditingController();
@@ -127,28 +134,36 @@ class _CashiersScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Full Name *')),
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Full Name *'),
+            ),
             const SizedBox(height: 8),
             TextField(
-                controller: emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'Email *')),
+              controller: emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email *'),
+            ),
             const SizedBox(height: 8),
             TextField(
-                controller: passCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(
-                    labelText: 'Initial Password (min 6) *')),
+              controller: passCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Initial Password (min 6) *',
+              ),
+            ),
           ],
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () async {
               try {
-                await ref.read(authServiceProvider).createCashier(
+                await ref
+                    .read(authServiceProvider)
+                    .createCashier(
                       name: nameCtrl.text,
                       email: emailCtrl.text,
                       password: passCtrl.text,
@@ -156,9 +171,8 @@ class _CashiersScreen extends ConsumerWidget {
                 if (ctx.mounted) Navigator.pop(ctx);
               } catch (e) {
                 if (ctx.mounted) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(content: Text('Failed: $e')),
-                  );
+                  ScaffoldMessenger.of(ctx)
+                      .showSnackBar(SnackBar(content: Text('Failed: $e')));
                 }
               }
             },
@@ -207,31 +221,37 @@ class _AppSettingsScreenState extends ConsumerState<_AppSettingsScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           TextField(
-              controller: _nameCtrl,
-              decoration: const InputDecoration(labelText: 'Pharmacy Name')),
+            controller: _nameCtrl,
+            decoration: const InputDecoration(labelText: 'Pharmacy Name'),
+          ),
           const SizedBox(height: 10),
           TextField(
-              controller: _addrCtrl,
-              decoration: const InputDecoration(labelText: 'Address')),
+            controller: _addrCtrl,
+            decoration: const InputDecoration(labelText: 'Address'),
+          ),
           const SizedBox(height: 10),
           TextField(
-              controller: _phoneCtrl,
-              decoration: const InputDecoration(labelText: 'Phone')),
+            controller: _phoneCtrl,
+            decoration: const InputDecoration(labelText: 'Phone'),
+          ),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: TextField(
-                    controller: _currencyCtrl,
-                    decoration:
-                        const InputDecoration(labelText: 'Currency Symbol')),
+                  controller: _currencyCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Currency Symbol',
+                  ),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
-                    controller: _taxCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Tax Rate %')),
+                  controller: _taxCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Tax Rate %'),
+                ),
               ),
             ],
           ),
@@ -240,18 +260,22 @@ class _AppSettingsScreenState extends ConsumerState<_AppSettingsScreen> {
             children: [
               Expanded(
                 child: TextField(
-                    controller: _lowStockCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                        labelText: 'Default Low Stock Alert')),
+                  controller: _lowStockCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Default Low Stock Alert',
+                  ),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
-                    controller: _expiryDaysCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                        labelText: 'Expiry Alert (Days)')),
+                  controller: _expiryDaysCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Expiry Alert (Days)',
+                  ),
+                ),
               ),
             ],
           ),
@@ -351,12 +375,17 @@ class _BackupRestoreScreenState extends ConsumerState<_BackupRestoreScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Export Full Backup',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
+                    const Text(
+                      'Export Full Backup',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     const Text(
-                        'Exports medicines, batches, suppliers, purchase orders, sales, and settings into a JSON file you can save or share.'),
+                      'Exports medicines, batches, suppliers, purchase orders, sales, and settings into a JSON file you can save or share.',
+                    ),
                     const SizedBox(height: 12),
                     ElevatedButton.icon(
                       onPressed: _busy ? null : _export,
@@ -374,12 +403,17 @@ class _BackupRestoreScreenState extends ConsumerState<_BackupRestoreScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Restore From Backup',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
+                    const Text(
+                      'Restore From Backup',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     const Text(
-                        'Select a previously exported JSON backup file to merge/restore records into Firestore.'),
+                      'Select a previously exported JSON backup file to merge/restore records into Firestore.',
+                    ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _restore,
@@ -416,18 +450,18 @@ class _BackupRestoreScreenState extends ConsumerState<_BackupRestoreScreen> {
     if (actor == null) return;
     setState(() => _busy = true);
     try {
-      final count =
-          await ref.read(backupServiceProvider).restoreFromBackupFile(actor);
+      final count = await ref
+          .read(backupServiceProvider)
+          .restoreFromBackupFile(actor);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Restored $count document(s).')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Restored $count document(s).')));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Restore failed: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Restore failed: $e')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../providers/app_providers.dart';
 import '../../widgets/sync_status_banner.dart';
 import 'cashier_pos_screen.dart';
@@ -19,10 +20,7 @@ class _CashierShellState extends ConsumerState<CashierShell> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider).valueOrNull;
 
-    final screens = const [
-      CashierPosScreen(),
-      CashierSalesScreen(),
-    ];
+    final screens = const [CashierPosScreen(), CashierSalesScreen()];
 
     return Scaffold(
       appBar: AppBar(
@@ -33,10 +31,7 @@ class _CashierShellState extends ConsumerState<CashierShell> {
               padding: const EdgeInsets.only(right: 8),
               child: Center(
                 child: Chip(
-                  label: Text(
-                    user.name,
-                    style: const TextStyle(fontSize: 12),
-                  ),
+                  label: Text(user.name, style: const TextStyle(fontSize: 12)),
                   backgroundColor: Colors.white,
                 ),
               ),

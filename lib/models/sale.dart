@@ -132,7 +132,7 @@ class Sale {
     this.stockDiscrepancy = false,
   });
 
-  double get totalCost => items.fold(0.0, (sum, i) => sum + i.lineCost);
+  double get totalCost => items.fold(0.0, (total, i) => total + i.lineCost);
   double get grossProfit => subtotal - totalCost;
 
   factory Sale.fromMap(Map<String, dynamic> map, String id) {

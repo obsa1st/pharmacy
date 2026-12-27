@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../core/constants/app_constants.dart';
 import '../models/app_settings.dart';
 import '../models/app_user.dart';
@@ -21,9 +22,9 @@ class FirestoreService {
         .doc(AppConstants.settingsDocId)
         .snapshots()
         .map((doc) {
-      if (!doc.exists || doc.data() == null) return const AppSettings();
-      return AppSettings.fromMap(doc.data()!);
-    });
+          if (!doc.exists || doc.data() == null) return const AppSettings();
+          return AppSettings.fromMap(doc.data()!);
+        });
   }
 
   Future<void> saveSettings(AppSettings settings, AppUser actor) async {
@@ -48,10 +49,11 @@ class FirestoreService {
         .collection(AppConstants.usersCol)
         .where('role', isEqualTo: AppConstants.roleCashier)
         .snapshots()
-        .map((snap) => snap.docs
-            .map((d) => AppUser.fromMap(d.data(), d.id))
-            .toList()
-          ..sort((a, b) => a.name.compareTo(b.name)));
+        .map(
+          (snap) =>
+              snap.docs.map((d) => AppUser.fromMap(d.data(), d.id)).toList()
+                ..sort((a, b) => a.name.compareTo(b.name)),
+        );
   }
 
   // ---------------------------------------------------------------------------
@@ -62,8 +64,10 @@ class FirestoreService {
         .collection(AppConstants.medicinesCol)
         .orderBy('name')
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((d) => Medicine.fromMap(d.data(), d.id)).toList());
+        .map(
+          (snap) =>
+              snap.docs.map((d) => Medicine.fromMap(d.data(), d.id)).toList(),
+        );
   }
 
   Future<String> saveMedicine(Medicine medicine, AppUser actor) async {
@@ -84,7 +88,20 @@ class FirestoreService {
   }
 
   Future<void> deleteMedicine(Medicine medicine, AppUser actor) async {
-    await _db.collection(AppConstants.medicinesCol).doc(medicine.id).delete();
+    // Delete the medicine's batches too, otherwise they stay behind as
+    // orphaned stock in dashboards and expiry reports.
+    final batches = await _db
+        .collection(AppConstants.batchesCol)
+        .where('medicineId', isEqualTo: medicine.id)
+        .get();
+    final batchWrite = _db.batch();
+    for (final doc in batches.docs) {
+      batchWrite.delete(doc.reference);
+    }
+    batchWrite.delete(
+      _db.collection(AppConstants.medicinesCol).doc(medicine.id),
+    );
+    await batchWrite.commit();
     await logAction(
       actor: actor,
       action: 'DELETE_MEDICINE',
@@ -102,9 +119,11 @@ class FirestoreService {
         .collection(AppConstants.batchesCol)
         .orderBy('expiryDate')
         .snapshots()
-        .map((snap) => snap.docs
-            .map((d) => MedicineBatch.fromMap(d.data(), d.id))
-            .toList());
+        .map(
+          (snap) => snap.docs
+              .map((d) => MedicineBatch.fromMap(d.data(), d.id))
+              .toList(),
+        );
   }
 
   Future<void> saveBatch(MedicineBatch batch, AppUser actor) async {
@@ -141,8 +160,10 @@ class FirestoreService {
         .collection(AppConstants.suppliersCol)
         .orderBy('name')
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((d) => Supplier.fromMap(d.data(), d.id)).toList());
+        .map(
+          (snap) =>
+              snap.docs.map((d) => Supplier.fromMap(d.data(), d.id)).toList(),
+        );
   }
 
   Future<void> saveSupplier(Supplier supplier, AppUser actor) async {
@@ -165,9 +186,11 @@ class FirestoreService {
         .collection(AppConstants.purchaseOrdersCol)
         .orderBy('createdAt', descending: true)
         .snapshots()
-        .map((snap) => snap.docs
-            .map((d) => PurchaseOrder.fromMap(d.data(), d.id))
-            .toList());
+        .map(
+          (snap) => snap.docs
+              .map((d) => PurchaseOrder.fromMap(d.data(), d.id))
+              .toList(),
+        );
   }
 
   Future<void> createPurchaseOrder(PurchaseOrder po, AppUser actor) async {
@@ -226,8 +249,9 @@ class FirestoreService {
         .orderBy('createdAt', descending: true)
         .limit(limit)
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((d) => Sale.fromMap(d.data(), d.id)).toList());
+        .map(
+          (snap) => snap.docs.map((d) => Sale.fromMap(d.data(), d.id)).toList(),
+        );
   }
 
   Stream<List<Sale>> watchCashierSales(String cashierId) {
@@ -237,8 +261,9 @@ class FirestoreService {
         .orderBy('createdAt', descending: true)
         .limit(100)
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((d) => Sale.fromMap(d.data(), d.id)).toList());
+        .map(
+          (snap) => snap.docs.map((d) => Sale.fromMap(d.data(), d.id)).toList(),
+        );
   }
 
   // ---------------------------------------------------------------------------
@@ -250,8 +275,10 @@ class FirestoreService {
         .orderBy('createdAt', descending: true)
         .limit(limit)
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((d) => AuditLog.fromMap(d.data(), d.id)).toList());
+        .map(
+          (snap) =>
+              snap.docs.map((d) => AuditLog.fromMap(d.data(), d.id)).toList(),
+        );
   }
 
   Future<void> logAction({

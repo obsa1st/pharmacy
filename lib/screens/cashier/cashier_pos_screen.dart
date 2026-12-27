@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../../models/batch.dart';
 import '../../models/medicine.dart';
@@ -23,10 +24,10 @@ class _CartLine {
   double get lineTotal => medicine.sellingPrice * quantity;
 
   _CartLine copyWith({int? quantity}) => _CartLine(
-        medicine: medicine,
-        batch: batch,
-        quantity: quantity ?? this.quantity,
-      );
+    medicine: medicine,
+    batch: batch,
+    quantity: quantity ?? this.quantity,
+  );
 }
 
 class CashierPosScreen extends ConsumerStatefulWidget {
@@ -49,10 +50,14 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
     final medsAsync = ref.watch(medicinesProvider);
     final batches = ref.watch(effectiveBatchesProvider).valueOrNull ?? [];
 
-    final cartTotalQty =
-        _cart.values.fold<int>(0, (sum, l) => sum + l.quantity);
-    final cartSubtotal =
-        _cart.values.fold<double>(0.0, (sum, l) => sum + l.lineTotal);
+    final cartTotalQty = _cart.values.fold<int>(
+      0,
+      (sum, l) => sum + l.quantity,
+    );
+    final cartSubtotal = _cart.values.fold<double>(
+      0.0,
+      (sum, l) => sum + l.lineTotal,
+    );
     final cartTax = cartSubtotal * (taxRate / 100.0);
     final cartTotal = cartSubtotal + cartTax;
 
@@ -90,39 +95,52 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                 itemBuilder: (context, i) {
                   final med = filtered[i];
                   // FEFO: earliest non-expired batches with stock > 0
-                  final validBatches = batches
-                      .where((b) =>
-                          b.medicineId == med.id &&
-                          !b.isExpired &&
-                          b.quantity > 0)
-                      .toList()
-                    ..sort((a, b) => a.expiryDate.compareTo(b.expiryDate));
+                  final validBatches =
+                      batches
+                          .where(
+                            (b) =>
+                                b.medicineId == med.id &&
+                                !b.isExpired &&
+                                b.quantity > 0,
+                          )
+                          .toList()
+                        ..sort((a, b) => a.expiryDate.compareTo(b.expiryDate));
 
-                  final totalStock =
-                      validBatches.fold<int>(0, (s, b) => s + b.quantity);
+                  final totalStock = validBatches.fold<int>(
+                    0,
+                    (s, b) => s + b.quantity,
+                  );
 
                   return Card(
                     child: ListTile(
                       title: Row(
                         children: [
                           Expanded(
-                            child: Text(med.name,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold)),
+                            child: Text(
+                              med.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                           if (med.requiresPrescription)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.purple.shade50,
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Text('Rx',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.purple.shade800)),
+                              child: Text(
+                                'Rx',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.purple.shade800,
+                                ),
+                              ),
                             ),
                         ],
                       ),
@@ -196,8 +214,10 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
     if (currentQty >= batch.quantity) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text(
-                'Maximum available stock (${batch.quantity}) reached for batch ${batch.batchNumber}.')),
+          content: Text(
+            'Maximum available stock (${batch.quantity}) reached for batch ${batch.batchNumber}.',
+          ),
+        ),
       );
       return;
     }
@@ -212,7 +232,10 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
   }
 
   Future<void> _openCheckoutSheet(
-      BuildContext context, String currency, double taxRate) async {
+    BuildContext context,
+    String currency,
+    double taxRate,
+  ) async {
     final user = ref.read(currentUserProvider).valueOrNull;
     if (user == null) return;
 
@@ -233,8 +256,10 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
-          final subtotal =
-              _cart.values.fold<double>(0.0, (s, l) => s + l.lineTotal);
+          final subtotal = _cart.values.fold<double>(
+            0.0,
+            (s, l) => s + l.lineTotal,
+          );
           final tax = subtotal * (taxRate / 100.0);
           final total = subtotal + tax;
           final tendered = double.tryParse(tenderedCtrl.text.trim()) ?? 0.0;
@@ -252,59 +277,67 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Checkout',
-                      style: Theme.of(ctx)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(fontWeight: FontWeight.bold)),
+                  Text(
+                    'Checkout',
+                    style: Theme.of(ctx).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 8),
-                  ..._cart.values.map((line) => ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(line.medicine.name),
-                        subtitle: Text(
-                            'Batch ${line.batch.batchNumber} • $currency${line.medicine.sellingPrice.toStringAsFixed(2)}'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.remove_circle_outline),
-                              onPressed: () {
+                  ..._cart.values.map(
+                    (line) => ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(line.medicine.name),
+                      subtitle: Text(
+                        'Batch ${line.batch.batchNumber} • $currency${line.medicine.sellingPrice.toStringAsFixed(2)}',
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.remove_circle_outline),
+                            onPressed: () {
+                              setModalState(() {
+                                if (line.quantity <= 1) {
+                                  _cart.remove(line.batch.id);
+                                } else {
+                                  _cart[line.batch.id] = line.copyWith(
+                                    quantity: line.quantity - 1,
+                                  );
+                                }
+                              });
+                              setState(() {});
+                              if (_cart.isEmpty) Navigator.pop(ctx);
+                            },
+                          ),
+                          Text(
+                            '${line.quantity}',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.add_circle_outline),
+                            onPressed: () {
+                              if (line.quantity < line.batch.quantity) {
                                 setModalState(() {
-                                  if (line.quantity <= 1) {
-                                    _cart.remove(line.batch.id);
-                                  } else {
-                                    _cart[line.batch.id] = line.copyWith(
-                                        quantity: line.quantity - 1);
-                                  }
+                                  _cart[line.batch.id] = line.copyWith(
+                                    quantity: line.quantity + 1,
+                                  );
                                 });
                                 setState(() {});
-                                if (_cart.isEmpty) Navigator.pop(ctx);
-                              },
-                            ),
-                            Text('${line.quantity}',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold)),
-                            IconButton(
-                              icon: const Icon(Icons.add_circle_outline),
-                              onPressed: () {
-                                if (line.quantity < line.batch.quantity) {
-                                  setModalState(() {
-                                    _cart[line.batch.id] = line.copyWith(
-                                        quantity: line.quantity + 1);
-                                  });
-                                  setState(() {});
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      )),
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   const Divider(),
                   Text(
                     'Total: $currency${total.toStringAsFixed(2)} (Tax: $currency${tax.toStringAsFixed(2)})',
                     style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold),
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -319,8 +352,9 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                       Expanded(
                         child: TextField(
                           controller: patientNameCtrl,
-                          decoration:
-                              const InputDecoration(labelText: 'Patient Name'),
+                          decoration: const InputDecoration(
+                            labelText: 'Patient Name',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -328,8 +362,7 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                         child: TextField(
                           controller: patientPhoneCtrl,
                           keyboardType: TextInputType.phone,
-                          decoration:
-                              const InputDecoration(labelText: 'Phone'),
+                          decoration: const InputDecoration(labelText: 'Phone'),
                         ),
                       ),
                     ],
@@ -340,34 +373,40 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                       Expanded(
                         child: TextField(
                           controller: doctorCtrl,
-                          decoration:
-                              const InputDecoration(labelText: 'Doctor Name'),
+                          decoration: const InputDecoration(
+                            labelText: 'Doctor Name',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: TextField(
                           controller: rxNumCtrl,
-                          decoration:
-                              const InputDecoration(labelText: 'Rx Number'),
+                          decoration: const InputDecoration(
+                            labelText: 'Rx Number',
+                          ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  const Text('Payment Method',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  const Text(
+                    'Payment Method',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   const SizedBox(height: 6),
                   SegmentedButton<String>(
                     segments: const [
                       ButtonSegment(
-                          value: AppConstants.paymentCash,
-                          label: Text('Cash'),
-                          icon: Icon(Icons.payments)),
+                        value: AppConstants.paymentCash,
+                        label: Text('Cash'),
+                        icon: Icon(Icons.payments),
+                      ),
                       ButtonSegment(
-                          value: AppConstants.paymentMobileMoney,
-                          label: Text('Mobile Money'),
-                          icon: Icon(Icons.phone_android)),
+                        value: AppConstants.paymentMobileMoney,
+                        label: Text('Mobile Money'),
+                        icon: Icon(Icons.phone_android),
+                      ),
                     ],
                     selected: {paymentMethod},
                     onSelectionChanged: (s) =>
@@ -387,7 +426,9 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                     Text(
                       'Change Due: $currency${changeDue.toStringAsFixed(2)}',
                       style: const TextStyle(
-                          fontWeight: FontWeight.bold, color: Colors.teal),
+                        fontWeight: FontWeight.bold,
+                        color: Colors.teal,
+                      ),
                     ),
                   ] else ...[
                     Row(
@@ -395,8 +436,9 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                         Expanded(
                           child: TextField(
                             controller: mmProviderCtrl,
-                            decoration:
-                                const InputDecoration(labelText: 'Provider'),
+                            decoration: const InputDecoration(
+                              labelText: 'Provider',
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -404,7 +446,8 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                           child: TextField(
                             controller: mmRefCtrl,
                             decoration: const InputDecoration(
-                                labelText: 'Transaction Ref *'),
+                              labelText: 'Transaction Ref *',
+                            ),
                           ),
                         ),
                       ],
@@ -418,8 +461,10 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                               rxNumCtrl.text.trim().isEmpty)) {
                         ScaffoldMessenger.of(ctx).showSnackBar(
                           const SnackBar(
-                              content: Text(
-                                  'Patient Name and Rx Number are required for prescription medicines.')),
+                            content: Text(
+                              'Patient Name and Rx Number are required for prescription medicines.',
+                            ),
+                          ),
                         );
                         return;
                       }
@@ -427,8 +472,10 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                           mmRefCtrl.text.trim().isEmpty) {
                         ScaffoldMessenger.of(ctx).showSnackBar(
                           const SnackBar(
-                              content: Text(
-                                  'Enter the Mobile Money transaction reference.')),
+                            content: Text(
+                              'Enter the Mobile Money transaction reference.',
+                            ),
+                          ),
                         );
                         return;
                       }
@@ -450,21 +497,24 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                         cashierId: user.uid,
                         cashierName: user.name,
                         items: _cart.values
-                            .map((l) => SaleItem(
-                                  medicineId: l.medicine.id,
-                                  medicineName: l.medicine.name,
-                                  batchId: l.batch.id,
-                                  batchNumber: l.batch.batchNumber,
-                                  quantity: l.quantity,
-                                  unitPrice: l.medicine.sellingPrice,
-                                  costPrice: l.batch.costPrice,
-                                ))
+                            .map(
+                              (l) => SaleItem(
+                                medicineId: l.medicine.id,
+                                medicineName: l.medicine.name,
+                                batchId: l.batch.id,
+                                batchNumber: l.batch.batchNumber,
+                                quantity: l.quantity,
+                                unitPrice: l.medicine.sellingPrice,
+                                costPrice: l.batch.costPrice,
+                              ),
+                            )
                             .toList(),
                         subtotal: subtotal,
                         taxAmount: tax,
                         totalAmount: total,
                         paymentMethod: paymentMethod,
-                        amountTendered: paymentMethod == AppConstants.paymentCash
+                        amountTendered:
+                            paymentMethod == AppConstants.paymentCash
                             ? (tendered > 0 ? tendered : total)
                             : total,
                         changeDue: paymentMethod == AppConstants.paymentCash
@@ -472,21 +522,22 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                             : 0.0,
                         mobileMoneyProvider:
                             paymentMethod == AppConstants.paymentMobileMoney
-                                ? mmProviderCtrl.text.trim()
-                                : '',
+                            ? mmProviderCtrl.text.trim()
+                            : '',
                         mobileMoneyRef:
                             paymentMethod == AppConstants.paymentMobileMoney
-                                ? mmRefCtrl.text.trim()
-                                : '',
+                            ? mmRefCtrl.text.trim()
+                            : '',
                         prescription: rxDetails.hasAnyInfo ? rxDetails : null,
                         createdAt: DateTime.now(),
                         syncStatus: SyncStatus.pending,
                       );
 
-                      final savedSale =
-                          await ref.read(syncServiceProvider).submitSale(sale);
+                      final savedSale = await ref
+                          .read(syncServiceProvider)
+                          .submitSale(sale);
 
-                      if (!mounted) return;
+                      if (!mounted || !context.mounted) return;
                       setState(() => _cart.clear());
                       if (ctx.mounted) Navigator.pop(ctx);
                       Navigator.push(

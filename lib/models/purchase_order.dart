@@ -84,7 +84,9 @@ class PurchaseOrder {
 
   factory PurchaseOrder.fromMap(Map<String, dynamic> map, String id) {
     final items = (map['items'] as List<dynamic>? ?? [])
-        .map((e) => PurchaseOrderItem.fromMap(Map<String, dynamic>.from(e as Map)))
+        .map(
+          (e) => PurchaseOrderItem.fromMap(Map<String, dynamic>.from(e as Map)),
+        )
         .toList();
 
     return PurchaseOrder(

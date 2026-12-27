@@ -1,6 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../models/batch.dart';
+import '../../models/medicine.dart';
+import '../../models/sale.dart';
 import '../../providers/app_providers.dart';
 
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -40,7 +44,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final cutoff = _cutoff;
     final filteredSales = cutoff == null
         ? allSales
-        : allSales.where((s) => s.createdAt.isAfter(cutoff)).toList();
+        : allSales.where((s) => !s.createdAt.isBefore(cutoff)).toList();
 
     return DefaultTabController(
       length: 4,
@@ -93,20 +97,20 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 }
 
 class _SalesReportTab extends StatelessWidget {
-  final List sales;
+  final List<Sale> sales;
   final String currency;
 
   const _SalesReportTab({required this.sales, required this.currency});
 
   @override
   Widget build(BuildContext context) {
-    final total = sales.fold<double>(0.0, (s, e) => s + (e.totalAmount as double));
+    final total = sales.fold<double>(0.0, (s, e) => s + e.totalAmount);
     final cashTotal = sales
         .where((e) => e.paymentMethod == 'cash')
-        .fold<double>(0.0, (s, e) => s + (e.totalAmount as double));
+        .fold<double>(0.0, (s, e) => s + e.totalAmount);
     final mmTotal = sales
         .where((e) => e.paymentMethod == 'mobile_money')
-        .fold<double>(0.0, (s, e) => s + (e.totalAmount as double));
+        .fold<double>(0.0, (s, e) => s + e.totalAmount);
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -117,41 +121,50 @@ class _SalesReportTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Total Sales (${sales.length} receipts)',
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(
+                  'Total Sales (${sales.length} receipts)',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 6),
-                Text('$currency${total.toStringAsFixed(2)}',
-                    style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.teal)),
+                Text(
+                  '$currency${total.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.teal,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Text(
-                    'Cash: $currency${cashTotal.toStringAsFixed(2)}  •  Mobile Money: $currency${mmTotal.toStringAsFixed(2)}'),
+                  'Cash: $currency${cashTotal.toStringAsFixed(2)}  •  Mobile Money: $currency${mmTotal.toStringAsFixed(2)}',
+                ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 8),
-        ...sales.map((s) => Card(
-              child: ListTile(
-                title: Text('${s.receiptNumber} • ${s.cashierName}'),
-                subtitle: Text(
-                    '${DateFormat('yyyy-MM-dd HH:mm').format(s.createdAt)} • ${s.paymentMethod.toUpperCase()}'),
-                trailing: Text(
-                  '$currency${s.totalAmount.toStringAsFixed(2)}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
+        ...sales.map(
+          (s) => Card(
+            child: ListTile(
+              title: Text('${s.receiptNumber} • ${s.cashierName}'),
+              subtitle: Text(
+                '${DateFormat('yyyy-MM-dd HH:mm').format(s.createdAt)} • ${s.paymentMethod.toUpperCase()}',
               ),
-            )),
+              trailing: Text(
+                '$currency${s.totalAmount.toStringAsFixed(2)}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
 }
 
 class _StockReportTab extends StatelessWidget {
-  final List medicines;
-  final List batches;
+  final List<Medicine> medicines;
+  final List<MedicineBatch> batches;
 
   const _StockReportTab({required this.medicines, required this.batches});
 
@@ -160,8 +173,7 @@ class _StockReportTab extends StatelessWidget {
     final stockByMed = <String, int>{};
     for (final b in batches) {
       if (!b.isExpired) {
-        stockByMed[b.medicineId] =
-            (stockByMed[b.medicineId] ?? 0) + (b.quantity as int);
+        stockByMed[b.medicineId] = (stockByMed[b.medicineId] ?? 0) + b.quantity;
       }
     }
 
@@ -178,8 +190,9 @@ class _StockReportTab extends StatelessWidget {
             subtitle: Text('${m.category} • Threshold: ${m.lowStockThreshold}'),
             trailing: Chip(
               label: Text('$qty ${m.unit}'),
-              backgroundColor:
-                  isLow ? Colors.orange.shade100 : Colors.green.shade100,
+              backgroundColor: isLow
+                  ? Colors.orange.shade100
+                  : Colors.green.shade100,
             ),
           ),
         );
@@ -189,8 +202,8 @@ class _StockReportTab extends StatelessWidget {
 }
 
 class _ExpiringReportTab extends StatelessWidget {
-  final List medicines;
-  final List batches;
+  final List<Medicine> medicines;
+  final List<MedicineBatch> batches;
   final int alertDays;
 
   const _ExpiringReportTab({
@@ -203,13 +216,15 @@ class _ExpiringReportTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final medNames = {for (final m in medicines) m.id: m.name};
     final flagged = batches
-        .where((b) =>
-            b.quantity > 0 && (b.isExpired || b.isExpiringSoon(alertDays)))
+        .where(
+          (b) => b.quantity > 0 && (b.isExpired || b.isExpiringSoon(alertDays)),
+        )
         .toList();
 
     if (flagged.isEmpty) {
       return const Center(
-          child: Text('No expired or near-expiry batches found.'));
+        child: Text('No expired or near-expiry batches found.'),
+      );
     }
 
     return ListView.builder(
@@ -242,16 +257,15 @@ class _ExpiringReportTab extends StatelessWidget {
 }
 
 class _ProfitReportTab extends StatelessWidget {
-  final List sales;
+  final List<Sale> sales;
   final String currency;
 
   const _ProfitReportTab({required this.sales, required this.currency});
 
   @override
   Widget build(BuildContext context) {
-    final revenue =
-        sales.fold<double>(0.0, (s, e) => s + (e.subtotal as double));
-    final cost = sales.fold<double>(0.0, (s, e) => s + (e.totalCost as double));
+    final revenue = sales.fold<double>(0.0, (s, e) => s + e.subtotal);
+    final cost = sales.fold<double>(0.0, (s, e) => s + e.totalCost);
     final profit = revenue - cost;
     final margin = revenue > 0 ? (profit / revenue) * 100 : 0.0;
 
@@ -262,22 +276,28 @@ class _ProfitReportTab extends StatelessWidget {
           Card(
             child: ListTile(
               title: const Text('Revenue (excl. tax)'),
-              trailing: Text('$currency${revenue.toStringAsFixed(2)}',
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              trailing: Text(
+                '$currency${revenue.toStringAsFixed(2)}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ),
           Card(
             child: ListTile(
               title: const Text('Cost of Goods Sold (COGS)'),
-              trailing: Text('$currency${cost.toStringAsFixed(2)}',
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              trailing: Text(
+                '$currency${cost.toStringAsFixed(2)}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ),
           Card(
             color: Colors.teal.shade50,
             child: ListTile(
-              title: const Text('Gross Profit',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              title: const Text(
+                'Gross Profit',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
               subtitle: Text('Margin: ${margin.toStringAsFixed(1)}%'),
               trailing: Text(
                 '$currency${profit.toStringAsFixed(2)}',

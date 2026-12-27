@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+
 import '../models/sale.dart';
 
 /// Local SQLite database for offline-first sales outbox and optimistic
@@ -55,29 +57,21 @@ class LocalDbService {
   Future<void> enqueuePendingSale(Sale sale) async {
     final db = await database;
     await db.transaction((txn) async {
-      await txn.insert(
-        'pending_sales',
-        {
-          'id': sale.id,
-          'cashier_id': sale.cashierId,
-          'payload_json': jsonEncode(sale.toJsonMap()),
-          'status': SyncStatus.pending.name,
-          'error_message': null,
-          'created_at': sale.createdAt.toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      await txn.insert('pending_sales', {
+        'id': sale.id,
+        'cashier_id': sale.cashierId,
+        'payload_json': jsonEncode(sale.toJsonMap()),
+        'status': SyncStatus.pending.name,
+        'error_message': null,
+        'created_at': sale.createdAt.toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
 
       for (final item in sale.items) {
-        await txn.insert(
-          'local_stock_reservations',
-          {
-            'sale_id': sale.id,
-            'batch_id': item.batchId,
-            'quantity': item.quantity,
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        await txn.insert('local_stock_reservations', {
+          'sale_id': sale.id,
+          'batch_id': item.batchId,
+          'quantity': item.quantity,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }
@@ -91,7 +85,8 @@ class LocalDbService {
       orderBy: 'created_at ASC',
     );
     return rows.map((row) {
-      final map = jsonDecode(row['payload_json'] as String) as Map<String, dynamic>;
+      final map =
+          jsonDecode(row['payload_json'] as String) as Map<String, dynamic>;
       map['syncStatus'] = row['status'] as String;
       return Sale.fromMap(map, row['id'] as String);
     }).toList();

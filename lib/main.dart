@@ -1,8 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'core/theme/app_theme.dart';
 import 'firebase_options.dart';
 import 'providers/app_providers.dart';
@@ -19,9 +20,7 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   // Enable Firestore offline persistence for cached reads (medicines, batches,
   // settings, and user profile remain available while offline).
@@ -31,7 +30,12 @@ Future<void> main() async {
   );
 
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-  await NotificationService.instance.init();
+  // Notifications must never block the POS from starting.
+  try {
+    await NotificationService.instance.init();
+  } catch (_) {
+    // FCM/local notifications unavailable; the app still works offline.
+  }
 
   runApp(const ProviderScope(child: PharmacyApp()));
 }
@@ -48,14 +52,26 @@ class PharmacyApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       home: userAsync.when(
-        loading: () => const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        ),
+        loading: () =>
+            const Scaffold(body: Center(child: CircularProgressIndicator())),
         error: (err, _) => Scaffold(
           body: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text('Authentication error: $err'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Authentication error: $err',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () => ref.read(authServiceProvider).signOut(),
+                    child: const Text('Sign Out'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -65,8 +81,9 @@ class PharmacyApp extends ConsumerWidget {
           }
 
           // Configure FCM topic subscription based on role
-          NotificationService.instance
-              .configureRoleSubscription(isAdmin: user.isAdmin);
+          NotificationService.instance.configureRoleSubscription(
+            isAdmin: user.isAdmin,
+          );
 
           if (!user.isActive) {
             return Scaffold(

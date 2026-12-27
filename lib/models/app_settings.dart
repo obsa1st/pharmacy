@@ -22,12 +22,24 @@ class AppSettings {
       pharmacyName: map['pharmacyName'] as String? ?? 'CarePlus Pharmacy',
       address: map['address'] as String? ?? '',
       phone: map['phone'] as String? ?? '',
-      currencySymbol: map['currencySymbol'] as String? ?? 'ETB ',
+      currencySymbol: _normalizeCurrencySymbol(
+        map['currencySymbol'] as String? ?? 'ETB ',
+      ),
       taxRatePercent: (map['taxRatePercent'] as num?)?.toDouble() ?? 0.0,
       defaultLowStockThreshold:
           (map['defaultLowStockThreshold'] as num?)?.toInt() ?? 10,
       expiryAlertDays: (map['expiryAlertDays'] as num?)?.toInt() ?? 30,
     );
+  }
+
+  // Word-like symbols ('ETB', 'Br') need a separating space before amounts;
+  // the settings form trims it off, which produced 'ETB100.00'.
+  static String _normalizeCurrencySymbol(String symbol) {
+    final trimmed = symbol.trim();
+    if (trimmed.isEmpty) return 'ETB ';
+    final last = trimmed[trimmed.length - 1];
+    final isWordChar = RegExp(r'[A-Za-z0-9]').hasMatch(last);
+    return isWordChar ? '$trimmed ' : trimmed;
   }
 
   Map<String, dynamic> toMap() {

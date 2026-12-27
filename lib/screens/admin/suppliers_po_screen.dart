@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../models/medicine.dart';
 import '../../models/purchase_order.dart';
 import '../../models/supplier.dart';
@@ -11,10 +12,10 @@ class SuppliersPoScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return DefaultTabController(
+    return const DefaultTabController(
       length: 2,
       child: Column(
-        children: const [
+        children: [
           TabBar(
             tabs: [
               Tab(text: 'Purchase Orders'),
@@ -23,10 +24,7 @@ class SuppliersPoScreen extends ConsumerWidget {
           ),
           Expanded(
             child: TabBarView(
-              children: [
-                _PurchaseOrdersTab(),
-                _SuppliersTab(),
-              ],
+              children: [_PurchaseOrdersTab(), _SuppliersTab()],
             ),
           ),
         ],
@@ -63,8 +61,10 @@ class _SuppliersTab extends ConsumerWidget {
               return Card(
                 child: ListTile(
                   leading: const CircleAvatar(child: Icon(Icons.business)),
-                  title: Text(s.name,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  title: Text(
+                    s.name,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   subtitle: Text('${s.contactPerson} • ${s.phone}'),
                   trailing: IconButton(
                     icon: const Icon(Icons.edit),
@@ -80,14 +80,18 @@ class _SuppliersTab extends ConsumerWidget {
     );
   }
 
-  Future<void> _showSupplierDialog(BuildContext context, WidgetRef ref,
-      {Supplier? existing}) async {
+  Future<void> _showSupplierDialog(
+    BuildContext context,
+    WidgetRef ref, {
+    Supplier? existing,
+  }) async {
     final actor = ref.read(currentUserProvider).valueOrNull;
     if (actor == null) return;
 
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final contactCtrl =
-        TextEditingController(text: existing?.contactPerson ?? '');
+    final contactCtrl = TextEditingController(
+      text: existing?.contactPerson ?? '',
+    );
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
     final emailCtrl = TextEditingController(text: existing?.email ?? '');
     final addressCtrl = TextEditingController(text: existing?.address ?? '');
@@ -101,31 +105,37 @@ class _SuppliersTab extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Company Name *')),
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Company Name *'),
+              ),
               const SizedBox(height: 8),
               TextField(
-                  controller: contactCtrl,
-                  decoration:
-                      const InputDecoration(labelText: 'Contact Person')),
+                controller: contactCtrl,
+                decoration: const InputDecoration(labelText: 'Contact Person'),
+              ),
               const SizedBox(height: 8),
               TextField(
-                  controller: phoneCtrl,
-                  decoration: const InputDecoration(labelText: 'Phone')),
+                controller: phoneCtrl,
+                decoration: const InputDecoration(labelText: 'Phone'),
+              ),
               const SizedBox(height: 8),
               TextField(
-                  controller: emailCtrl,
-                  decoration: const InputDecoration(labelText: 'Email')),
+                controller: emailCtrl,
+                decoration: const InputDecoration(labelText: 'Email'),
+              ),
               const SizedBox(height: 8),
               TextField(
-                  controller: addressCtrl,
-                  decoration: const InputDecoration(labelText: 'Address')),
+                controller: addressCtrl,
+                decoration: const InputDecoration(labelText: 'Address'),
+              ),
             ],
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () async {
               if (nameCtrl.text.trim().isEmpty) return;
@@ -180,8 +190,10 @@ class _PurchaseOrdersTab extends ConsumerWidget {
               final isReceived = po.status == 'received';
               return Card(
                 child: ListTile(
-                  title: Text('${po.poNumber} • ${po.supplierName}',
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  title: Text(
+                    '${po.poNumber} • ${po.supplierName}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   subtitle: Text(
                     '${po.items.length} item(s) • $currency${po.totalCost.toStringAsFixed(2)} • ${DateFormat('yyyy-MM-dd').format(po.createdAt)}',
                   ),
@@ -192,8 +204,9 @@ class _PurchaseOrdersTab extends ConsumerWidget {
                         )
                       : ElevatedButton(
                           onPressed: () async {
-                            final actor =
-                                ref.read(currentUserProvider).valueOrNull;
+                            final actor = ref
+                                .read(currentUserProvider)
+                                .valueOrNull;
                             if (actor == null) return;
                             await ref
                                 .read(firestoreServiceProvider)
@@ -217,7 +230,8 @@ class _PurchaseOrdersTab extends ConsumerWidget {
     if (actor == null || suppliers.isEmpty || medicines.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Add at least one Supplier and Medicine first.')),
+          content: Text('Add at least one Supplier and Medicine first.'),
+        ),
       );
       return;
     }
@@ -225,9 +239,12 @@ class _PurchaseOrdersTab extends ConsumerWidget {
     Supplier selectedSupplier = suppliers.first;
     Medicine selectedMed = medicines.first;
     final qtyCtrl = TextEditingController(text: '20');
-    final costCtrl = TextEditingController(text: selectedMed.costPrice.toString());
+    final costCtrl = TextEditingController(
+      text: selectedMed.costPrice.toString(),
+    );
     final batchCtrl = TextEditingController(
-        text: 'B-${DateTime.now().millisecondsSinceEpoch % 100000}');
+      text: 'B-${DateTime.now().millisecondsSinceEpoch % 100000}',
+    );
     DateTime expiry = DateTime.now().add(const Duration(days: 365));
 
     await showDialog(
@@ -240,10 +257,12 @@ class _PurchaseOrdersTab extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<Supplier>(
-                  value: selectedSupplier,
+                  initialValue: selectedSupplier,
                   decoration: const InputDecoration(labelText: 'Supplier'),
                   items: suppliers
-                      .map((s) => DropdownMenuItem(value: s, child: Text(s.name)))
+                      .map(
+                        (s) => DropdownMenuItem(value: s, child: Text(s.name)),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) setStateDlg(() => selectedSupplier = v);
@@ -251,10 +270,12 @@ class _PurchaseOrdersTab extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<Medicine>(
-                  value: selectedMed,
+                  initialValue: selectedMed,
                   decoration: const InputDecoration(labelText: 'Medicine'),
                   items: medicines
-                      .map((m) => DropdownMenuItem(value: m, child: Text(m.name)))
+                      .map(
+                        (m) => DropdownMenuItem(value: m, child: Text(m.name)),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {
@@ -280,8 +301,9 @@ class _PurchaseOrdersTab extends ConsumerWidget {
                       child: TextField(
                         controller: costCtrl,
                         keyboardType: TextInputType.number,
-                        decoration:
-                            const InputDecoration(labelText: 'Unit Cost'),
+                        decoration: const InputDecoration(
+                          labelText: 'Unit Cost',
+                        ),
                       ),
                     ),
                   ],
@@ -311,8 +333,9 @@ class _PurchaseOrdersTab extends ConsumerWidget {
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
             ElevatedButton(
               onPressed: () async {
                 final qty = int.tryParse(qtyCtrl.text.trim()) ?? 0;
