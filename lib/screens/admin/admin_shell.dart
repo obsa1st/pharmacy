@@ -43,7 +43,27 @@ class _AdminShellState extends ConsumerState<AdminShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_titles[_tabIndex]),
+        title: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF14B8A6), Color(0xFF0284C7)],
+                ),
+              ),
+              child: const Icon(
+                Icons.local_pharmacy,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(_titles[_tabIndex]),
+          ],
+        ),
         actions: [
           if (user != null)
             Padding(
