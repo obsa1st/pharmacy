@@ -43,7 +43,7 @@ class _CashierShellState extends ConsumerState<CashierShell> {
               child: Center(
                 child: Chip(
                   label: Text(user.name, style: const TextStyle(fontSize: 12)),
-                  backgroundColor: Colors.white,
+                  backgroundColor: const Color(0xFFE0F2EF),
                 ),
               ),
             ),

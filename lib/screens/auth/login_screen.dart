@@ -64,10 +64,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Icon(
-                          Icons.local_pharmacy,
-                          size: 56,
-                          color: Theme.of(context).colorScheme.primary,
+                        Center(
+                          child: Container(
+                            width: 84,
+                            height: 84,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: [Color(0xFF14B8A6), Color(0xFF0284C7)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.local_pharmacy,
+                              size: 44,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -78,7 +92,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Sign in as Admin or Cashier',
+                          'Sign in as Owner or Seller',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(color: Colors.grey.shade600),
