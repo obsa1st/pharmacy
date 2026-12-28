@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacey_app/models/batch.dart';
+import 'package:pharmacey_app/models/purchase_order.dart';
 import 'package:pharmacey_app/models/sale.dart';
 
 void main() {
@@ -64,6 +65,35 @@ void main() {
 
       expect(sale.totalCost, 18.0);
       expect(sale.grossProfit, 12.0);
+    });
+  });
+
+  group('Purchase order strip conversion', () {
+    test('boxes bought become strips in stock at per-strip cost', () {
+      final item = PurchaseOrderItem(
+        medicineId: 'm1',
+        medicineName: 'Amoxicillin',
+        quantity: 20,
+        unitCost: 100,
+        batchNumber: 'B1',
+        expiryDate: DateTime(2027),
+        stripsPerBox: 10,
+      );
+      expect(item.stockQuantity, 200);
+      expect(item.stockUnitCost, 10);
+      expect(item.lineTotal, 2000);
+    });
+
+    test('orders without strip info keep quantity and cost unchanged', () {
+      final item = PurchaseOrderItem.fromMap({
+        'medicineId': 'm1',
+        'medicineName': 'Syrup',
+        'quantity': 5,
+        'unitCost': 40,
+        'batchNumber': 'B2',
+      });
+      expect(item.stockQuantity, 5);
+      expect(item.stockUnitCost, 40);
     });
   });
 }

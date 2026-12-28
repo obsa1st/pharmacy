@@ -5,6 +5,7 @@ import '../../providers/app_providers.dart';
 import '../../widgets/sync_status_banner.dart';
 import 'cashier_pos_screen.dart';
 import 'cashier_sales_screen.dart';
+import 'cashier_stock_screen.dart';
 
 class CashierShell extends ConsumerStatefulWidget {
   const CashierShell({super.key});
@@ -20,11 +21,21 @@ class _CashierShellState extends ConsumerState<CashierShell> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider).valueOrNull;
 
-    final screens = const [CashierPosScreen(), CashierSalesScreen()];
+    final screens = const [
+      CashierPosScreen(),
+      CashierStockScreen(),
+      CashierSalesScreen(),
+    ];
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_tabIndex == 0 ? 'Cashier POS' : 'My Daily Sales'),
+        title: Text(
+          _tabIndex == 0
+              ? 'Cashier POS'
+              : _tabIndex == 1
+              ? 'Stock & Expiry'
+              : 'My Daily Sales',
+        ),
         actions: [
           if (user != null)
             Padding(
@@ -57,6 +68,11 @@ class _CashierShellState extends ConsumerState<CashierShell> {
             icon: Icon(Icons.point_of_sale_outlined),
             selectedIcon: Icon(Icons.point_of_sale),
             label: 'Sell / Search',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.inventory_2_outlined),
+            selectedIcon: Icon(Icons.inventory_2),
+            label: 'Stock',
           ),
           NavigationDestination(
             icon: Icon(Icons.receipt_long_outlined),

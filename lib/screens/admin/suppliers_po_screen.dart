@@ -293,7 +293,14 @@ class _PurchaseOrdersTab extends ConsumerWidget {
                       child: TextField(
                         controller: qtyCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Qty'),
+                        decoration: InputDecoration(
+                          labelText: selectedMed.soldByStrip
+                              ? 'Qty (boxes)'
+                              : 'Qty',
+                          helperText: selectedMed.soldByStrip
+                              ? '1 box = ${selectedMed.stripsPerBox} strips in stock'
+                              : null,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -301,8 +308,10 @@ class _PurchaseOrdersTab extends ConsumerWidget {
                       child: TextField(
                         controller: costCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Unit Cost',
+                        decoration: InputDecoration(
+                          labelText: selectedMed.soldByStrip
+                              ? 'Cost per Box'
+                              : 'Unit Cost',
                         ),
                       ),
                     ),
@@ -349,6 +358,9 @@ class _PurchaseOrdersTab extends ConsumerWidget {
                   unitCost: cost,
                   batchNumber: batchCtrl.text.trim(),
                   expiryDate: expiry,
+                  stripsPerBox: selectedMed.soldByStrip
+                      ? selectedMed.stripsPerBox
+                      : 1,
                 );
                 final po = PurchaseOrder(
                   id: '',

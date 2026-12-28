@@ -7,6 +7,10 @@ class PurchaseOrderItem {
   final double unitCost;
   final String batchNumber;
   final DateTime expiryDate;
+  // For medicines sold by strip, [quantity] is boxes bought from the
+  // supplier and each box contains this many strips. 1 = not by strip
+  // (also the default for purchase orders created before strip support).
+  final int stripsPerBox;
 
   const PurchaseOrderItem({
     required this.medicineId,
@@ -15,9 +19,20 @@ class PurchaseOrderItem {
     required this.unitCost,
     required this.batchNumber,
     required this.expiryDate,
+    this.stripsPerBox = 1,
   });
 
   double get lineTotal => quantity * unitCost;
+
+  bool get boughtByBox => stripsPerBox > 1;
+
+  /// Stock quantity added when this order is received: strips for
+  /// by-strip medicines, otherwise the ordered quantity itself.
+  int get stockQuantity => quantity * (boughtByBox ? stripsPerBox : 1);
+
+  /// Cost per stock unit (per strip for by-strip medicines), so sale
+  /// profit is not calculated against a whole box's cost per strip.
+  double get stockUnitCost => boughtByBox ? unitCost / stripsPerBox : unitCost;
 
   factory PurchaseOrderItem.fromMap(Map<String, dynamic> map) {
     return PurchaseOrderItem(
@@ -27,6 +42,7 @@ class PurchaseOrderItem {
       unitCost: (map['unitCost'] as num?)?.toDouble() ?? 0.0,
       batchNumber: map['batchNumber'] as String? ?? '',
       expiryDate: _parseDate(map['expiryDate']),
+      stripsPerBox: (map['stripsPerBox'] as num?)?.toInt() ?? 1,
     );
   }
 
@@ -38,6 +54,7 @@ class PurchaseOrderItem {
       'unitCost': unitCost,
       'batchNumber': batchNumber,
       'expiryDate': Timestamp.fromDate(expiryDate),
+      'stripsPerBox': stripsPerBox,
     };
   }
 
@@ -49,6 +66,7 @@ class PurchaseOrderItem {
       'unitCost': unitCost,
       'batchNumber': batchNumber,
       'expiryDate': expiryDate.toIso8601String(),
+      'stripsPerBox': stripsPerBox,
     };
   }
 

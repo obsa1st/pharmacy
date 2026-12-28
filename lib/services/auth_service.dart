@@ -31,6 +31,7 @@ class AuthService {
 
   Future<AppUser> signIn({
     required String email,
+    String phone = '',
     required String password,
   }) async {
     final cred = await _auth.signInWithEmailAndPassword(
@@ -60,6 +61,7 @@ class AuthService {
   Future<void> createCashier({
     required String name,
     required String email,
+    String phone = '',
     required String password,
   }) async {
     final trimmedName = name.trim();
@@ -90,6 +92,7 @@ class AuthService {
       await _db.collection(AppConstants.usersCol).doc(newUid).set({
         'name': trimmedName,
         'email': trimmedEmail,
+        'phone': phone.trim(),
         'role': AppConstants.roleCashier,
         'isActive': true,
         'createdAt': FieldValue.serverTimestamp(),

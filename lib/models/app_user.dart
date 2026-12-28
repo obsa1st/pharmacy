@@ -4,6 +4,7 @@ class AppUser {
   final String uid;
   final String name;
   final String email;
+  final String phone;
   final String role; // 'admin' | 'cashier'
   final bool isActive;
   final DateTime createdAt;
@@ -12,6 +13,7 @@ class AppUser {
     required this.uid,
     required this.name,
     required this.email,
+    this.phone = '',
     required this.role,
     required this.isActive,
     required this.createdAt,
@@ -25,6 +27,7 @@ class AppUser {
       uid: uid,
       name: map['name'] as String? ?? '',
       email: map['email'] as String? ?? '',
+      phone: map['phone'] as String? ?? '',
       role: map['role'] as String? ?? 'cashier',
       isActive: map['isActive'] as bool? ?? true,
       createdAt: _parseDate(map['createdAt']),
@@ -35,6 +38,7 @@ class AppUser {
     return {
       'name': name,
       'email': email,
+      'phone': phone,
       'role': role,
       'isActive': isActive,
       'createdAt': Timestamp.fromDate(createdAt),
@@ -44,6 +48,7 @@ class AppUser {
   AppUser copyWith({
     String? name,
     String? email,
+    String? phone,
     String? role,
     bool? isActive,
   }) {
@@ -51,6 +56,7 @@ class AppUser {
       uid: uid,
       name: name ?? this.name,
       email: email ?? this.email,
+      phone: phone ?? this.phone,
       role: role ?? this.role,
       isActive: isActive ?? this.isActive,
       createdAt: createdAt,

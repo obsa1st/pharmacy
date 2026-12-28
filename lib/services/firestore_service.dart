@@ -222,10 +222,13 @@ class FirestoreService {
       batchWrite.set(batchRef, {
         'medicineId': item.medicineId,
         'batchNumber': item.batchNumber,
-        'quantity': item.quantity,
+        // By-strip medicines are bought in boxes but stocked/sold in
+        // strips, so convert quantity and cost to strips here.
+        'quantity': item.stockQuantity,
         'expiryDate': Timestamp.fromDate(item.expiryDate),
-        'costPrice': item.unitCost,
+        'costPrice': item.stockUnitCost,
         'supplierId': po.supplierId,
+        'boughtFrom': po.supplierName,
         'receivedAt': Timestamp.now(),
       });
     }

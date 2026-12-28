@@ -426,6 +426,22 @@ class _MedicinesInventoryScreenState
                 final price = double.tryParse(priceCtrl.text.trim()) ?? 0;
                 final cost = double.tryParse(costCtrl.text.trim()) ?? 0;
                 if (name.isEmpty || price <= 0) return;
+                final stripsPerBox =
+                    int.tryParse(stripsPerBoxCtrl.text.trim()) ?? 1;
+                final pricePerStrip =
+                    double.tryParse(pricePerStripCtrl.text.trim()) ?? 0;
+                // Without a strip price the POS would charge the full
+                // box price for a single strip, so require it here.
+                if (stripsPerBox > 1 && pricePerStrip <= 0) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Enter the Selling Price per Strip for a medicine sold by strip.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
 
                 final med = Medicine(
                   id: existing?.id ?? '',
@@ -440,12 +456,10 @@ class _MedicinesInventoryScreenState
                       int.tryParse(thresholdCtrl.text.trim()) ?? 10,
                   requiresPrescription: rxRequired,
                   updatedAt: DateTime.now(),
-                  stripsPerBox:
-                      int.tryParse(stripsPerBoxCtrl.text.trim()) ?? 1,
+                  stripsPerBox: stripsPerBox < 1 ? 1 : stripsPerBox,
                   tabletsPerStrip:
                       int.tryParse(tabletsPerStripCtrl.text.trim()) ?? 0,
-                  sellingPricePerStrip:
-                      double.tryParse(pricePerStripCtrl.text.trim()) ?? 0,
+                  sellingPricePerStrip: pricePerStrip,
                   boughtFrom: boughtFromCtrl.text.trim(),
                 );
                 await ref

@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../models/sale.dart';
@@ -25,6 +28,11 @@ class ReceiptScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Receipt'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.print),
+            tooltip: 'Print receipt',
+            onPressed: () => _printReceipt(pharmacyName, currency),
+          ),
           IconButton(
             icon: const Icon(Icons.share),
             onPressed: () => _shareReceipt(pharmacyName, currency),
@@ -149,6 +157,62 @@ class ReceiptScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _printReceipt(String pharmacyName, String currency) async {
+    final doc = pw.Document();
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.roll80,
+        build: (ctx) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            pw.Text(
+              pharmacyName,
+              textAlign: pw.TextAlign.center,
+              style: const pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.Text('Receipt: ${sale.receiptNumber}'),
+            pw.Text(
+              'Date: ${DateFormat('yyyy-MM-dd HH:mm').format(sale.createdAt)}',
+            ),
+            pw.Text('Cashier: ${sale.cashierName}'),
+            pw.Divider(),
+            for (final item in sale.items)
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Expanded(
+                    child: pw.Text(
+                      '${item.medicineName} x${item.quantity}${item.soldByStrip ? ' strips' : ''}',
+                    ),
+                  ),
+                  pw.Text('$currency${item.lineTotal.toStringAsFixed(2)}'),
+                ],
+              ),
+            pw.Divider(),
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text(
+                  'TOTAL',
+                  style: const pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                ),
+                pw.Text(
+                  '$currency${sale.totalAmount.toStringAsFixed(2)}',
+                  style: const pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                ),
+              ],
+            ),
+            pw.Text('Payment: ${sale.paymentMethod.toUpperCase()}'),
+          ],
+        ),
+      ),
+    );
+    await Printing.layoutPdf(
+      onLayout: (_) => doc.save(),
+      name: 'Receipt ${sale.receiptNumber}',
     );
   }
 

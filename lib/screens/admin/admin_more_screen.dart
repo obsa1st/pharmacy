@@ -101,7 +101,7 @@ class _CashiersScreen extends ConsumerWidget {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(
-                    '${c.email} • ${c.isActive ? "Active" : "Disabled"}',
+                    '${c.email}${c.phone.isNotEmpty ? ' • ${c.phone}' : ''} • ${c.isActive ? "Active" : "Disabled"}',
                   ),
                   value: c.isActive,
                   onChanged: (val) async {
@@ -124,6 +124,7 @@ class _CashiersScreen extends ConsumerWidget {
   ) async {
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
     final passCtrl = TextEditingController();
 
     await showDialog(
@@ -142,6 +143,12 @@ class _CashiersScreen extends ConsumerWidget {
               controller: emailCtrl,
               keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(labelText: 'Email *'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Phone'),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -166,6 +173,7 @@ class _CashiersScreen extends ConsumerWidget {
                     .createCashier(
                       name: nameCtrl.text,
                       email: emailCtrl.text,
+                      phone: phoneCtrl.text,
                       password: passCtrl.text,
                     );
                 if (ctx.mounted) Navigator.pop(ctx);
