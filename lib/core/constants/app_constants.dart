@@ -9,6 +9,7 @@ class AppConstants {
   static const String suppliersCol = 'suppliers';
   static const String purchaseOrdersCol = 'purchase_orders';
   static const String auditLogsCol = 'audit_logs';
+  static const String expensesCol = 'expenses';
   static const String settingsCol = 'app_settings';
   static const String settingsDocId = 'pharmacy_config';
 

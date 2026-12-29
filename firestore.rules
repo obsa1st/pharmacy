@@ -63,6 +63,11 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Expenses (rent, salary, electricity): Admin only
+    match /expenses/{expenseId} {
+      allow read, write: if isAdmin();
+    }
+
     // Audit Logs: Admin can read; active users can append entries for
     // themselves only; nobody can edit/delete
     match /audit_logs/{logId} {

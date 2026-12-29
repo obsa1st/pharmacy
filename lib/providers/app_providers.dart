@@ -4,6 +4,7 @@ import '../models/app_settings.dart';
 import '../models/app_user.dart';
 import '../models/audit_log.dart';
 import '../models/batch.dart';
+import '../models/expense.dart';
 import '../models/medicine.dart';
 import '../models/purchase_order.dart';
 import '../models/sale.dart';
@@ -87,6 +88,10 @@ final suppliersProvider = StreamProvider<List<Supplier>>((ref) {
 
 final purchaseOrdersProvider = StreamProvider<List<PurchaseOrder>>((ref) {
   return ref.watch(firestoreServiceProvider).watchPurchaseOrders();
+});
+
+final expensesProvider = StreamProvider<List<Expense>>((ref) {
+  return ref.watch(firestoreServiceProvider).watchExpenses();
 });
 
 final allSalesProvider = StreamProvider<List<Sale>>((ref) {

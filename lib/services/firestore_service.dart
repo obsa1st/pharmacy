@@ -5,6 +5,7 @@ import '../models/app_settings.dart';
 import '../models/app_user.dart';
 import '../models/audit_log.dart';
 import '../models/batch.dart';
+import '../models/expense.dart';
 import '../models/medicine.dart';
 import '../models/purchase_order.dart';
 import '../models/sale.dart';
@@ -240,6 +241,44 @@ class FirestoreService {
       entityType: 'purchase_order',
       entityId: po.id,
       details: 'Received PO ${po.poNumber} (${po.items.length} batches added)',
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Expenses (admin only: rent, salary, electricity, ...)
+  // ---------------------------------------------------------------------------
+  Stream<List<Expense>> watchExpenses() {
+    return _db
+        .collection(AppConstants.expensesCol)
+        .orderBy('date', descending: true)
+        .snapshots()
+        .map(
+          (snap) =>
+              snap.docs.map((d) => Expense.fromMap(d.data(), d.id)).toList(),
+        );
+  }
+
+  Future<void> saveExpense(Expense expense, AppUser actor) async {
+    final col = _db.collection(AppConstants.expensesCol);
+    final ref = expense.id.isEmpty ? col.doc() : col.doc(expense.id);
+    await ref.set(expense.toMap());
+    await logAction(
+      actor: actor,
+      action: expense.id.isEmpty ? 'CREATE_EXPENSE' : 'UPDATE_EXPENSE',
+      entityType: 'expense',
+      entityId: ref.id,
+      details: '${expense.category}: ${expense.amount}',
+    );
+  }
+
+  Future<void> deleteExpense(Expense expense, AppUser actor) async {
+    await _db.collection(AppConstants.expensesCol).doc(expense.id).delete();
+    await logAction(
+      actor: actor,
+      action: 'DELETE_EXPENSE',
+      entityType: 'expense',
+      entityId: expense.id,
+      details: '${expense.category}: ${expense.amount}',
     );
   }
 
