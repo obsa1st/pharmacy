@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../providers/app_providers.dart';
+import '../../widgets/app_nav_bar.dart';
 import '../../widgets/sync_status_banner.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_more_screen.dart';
@@ -42,48 +43,10 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF14B8A6), Color(0xFF0284C7)],
-                ),
-              ),
-              child: const Icon(
-                Icons.local_pharmacy,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(_titles[_tabIndex]),
-          ],
-        ),
-        actions: [
-          if (user != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Center(
-                child: Chip(
-                  label: Text(
-                    'Admin: ${user.name}',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  backgroundColor: const Color(0xFFE0F2EF),
-                ),
-              ),
-            ),
-          IconButton(
-            tooltip: 'Sign Out',
-            icon: const Icon(Icons.logout),
-            onPressed: () => ref.read(authServiceProvider).signOut(),
-          ),
-        ],
+      appBar: PharmacyAppBar(
+        title: _titles[_tabIndex],
+        userLabel: user == null ? null : 'Admin: ${user.name}',
+        onSignOut: () => ref.read(authServiceProvider).signOut(),
       ),
       body: Column(
         children: [
@@ -91,33 +54,33 @@ class _AdminShellState extends ConsumerState<AdminShell> {
           Expanded(child: screens[_tabIndex]),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: PharmacyBottomNavBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (i) => setState(() => _tabIndex = i),
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
+          PharmacyNavDestination(
+            icon: Icons.dashboard_outlined,
+            selectedIcon: Icons.dashboard,
             label: 'Home',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.medication_outlined),
-            selectedIcon: Icon(Icons.medication),
+          PharmacyNavDestination(
+            icon: Icons.medication_outlined,
+            selectedIcon: Icons.medication,
             label: 'Inventory',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.local_shipping_outlined),
-            selectedIcon: Icon(Icons.local_shipping),
+          PharmacyNavDestination(
+            icon: Icons.local_shipping_outlined,
+            selectedIcon: Icons.local_shipping,
             label: 'Suppliers',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
+          PharmacyNavDestination(
+            icon: Icons.bar_chart_outlined,
+            selectedIcon: Icons.bar_chart,
             label: 'Reports',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.admin_panel_settings_outlined),
-            selectedIcon: Icon(Icons.admin_panel_settings),
+          PharmacyNavDestination(
+            icon: Icons.admin_panel_settings_outlined,
+            selectedIcon: Icons.admin_panel_settings,
             label: 'More',
           ),
         ],

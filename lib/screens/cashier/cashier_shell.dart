@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../providers/app_providers.dart';
+import '../../widgets/app_nav_bar.dart';
 import '../../widgets/sync_status_banner.dart';
 import 'cashier_pos_screen.dart';
 import 'cashier_sales_screen.dart';
@@ -28,51 +29,14 @@ class _CashierShellState extends ConsumerState<CashierShell> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF14B8A6), Color(0xFF0284C7)],
-                ),
-              ),
-              child: const Icon(
-                Icons.local_pharmacy,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              _tabIndex == 0
-                  ? 'Cashier POS'
-                  : _tabIndex == 1
-                  ? 'Stock & Expiry'
-                  : 'My Daily Sales',
-            ),
-          ],
-        ),
-        actions: [
-          if (user != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Center(
-                child: Chip(
-                  label: Text(user.name, style: const TextStyle(fontSize: 12)),
-                  backgroundColor: const Color(0xFFE0F2EF),
-                ),
-              ),
-            ),
-          IconButton(
-            tooltip: 'Sign Out',
-            icon: const Icon(Icons.logout),
-            onPressed: () => ref.read(authServiceProvider).signOut(),
-          ),
-        ],
+      appBar: PharmacyAppBar(
+        title: _tabIndex == 0
+            ? 'Cashier POS'
+            : _tabIndex == 1
+            ? 'Stock & Expiry'
+            : 'My Daily Sales',
+        userLabel: user?.name,
+        onSignOut: () => ref.read(authServiceProvider).signOut(),
       ),
       body: Column(
         children: [
@@ -80,23 +44,23 @@ class _CashierShellState extends ConsumerState<CashierShell> {
           Expanded(child: screens[_tabIndex]),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: PharmacyBottomNavBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (i) => setState(() => _tabIndex = i),
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.point_of_sale_outlined),
-            selectedIcon: Icon(Icons.point_of_sale),
+          PharmacyNavDestination(
+            icon: Icons.point_of_sale_outlined,
+            selectedIcon: Icons.point_of_sale,
             label: 'Sell / Search',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2),
+          PharmacyNavDestination(
+            icon: Icons.inventory_2_outlined,
+            selectedIcon: Icons.inventory_2,
             label: 'Stock',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long),
+          PharmacyNavDestination(
+            icon: Icons.receipt_long_outlined,
+            selectedIcon: Icons.receipt_long,
             label: 'My Sales',
           ),
         ],
