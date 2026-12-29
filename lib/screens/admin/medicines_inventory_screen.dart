@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/batch.dart';
 import '../../models/medicine.dart';
 import '../../providers/app_providers.dart';
+import 'medicine_form_screen.dart';
 
 class MedicinesInventoryScreen extends ConsumerStatefulWidget {
   const MedicinesInventoryScreen({super.key});
@@ -29,7 +30,7 @@ class _MedicinesInventoryScreenState
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showMedicineDialog(context),
+        onPressed: () => _openMedicineForm(context),
         icon: const Icon(Icons.add),
         label: const Text('Add Medicine'),
       ),
@@ -136,7 +137,7 @@ class _MedicinesInventoryScreenState
                         trailing: PopupMenuButton<String>(
                           onSelected: (action) {
                             if (action == 'edit') {
-                              _showMedicineDialog(context, existing: med);
+                              _openMedicineForm(context, existing: med);
                             } else if (action == 'add_batch') {
                               _showBatchDialog(context, med);
                             } else if (action == 'delete') {
@@ -242,237 +243,24 @@ class _MedicinesInventoryScreenState
     );
   }
 
-  Future<void> _showMedicineDialog(
+  /// Add Medicine (and Edit Medicine) open a full page, not a dialog.
+  Future<void> _openMedicineForm(
     BuildContext context, {
     Medicine? existing,
   }) async {
-    final actor = ref.read(currentUserProvider).valueOrNull;
-    if (actor == null) return;
-
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final genericCtrl = TextEditingController(
-      text: existing?.genericName ?? '',
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => MedicineFormScreen(existing: existing)),
     );
-    final catCtrl = TextEditingController(
-      text: existing?.category ?? 'General',
-    );
-    final unitCtrl = TextEditingController(text: existing?.unit ?? 'Pack');
-    final barcodeCtrl = TextEditingController(text: existing?.barcode ?? '');
-    final priceCtrl = TextEditingController(
-      text: existing != null ? existing.sellingPrice.toString() : '',
-    );
-    final costCtrl = TextEditingController(
-      text: existing != null ? existing.costPrice.toString() : '',
-    );
-    final thresholdCtrl = TextEditingController(
-      text: (existing?.lowStockThreshold ?? 10).toString(),
-    );
-    bool rxRequired = existing?.requiresPrescription ?? false;
-    final stripsPerBoxCtrl = TextEditingController(
-      text: (existing?.stripsPerBox ?? 1).toString(),
-    );
-    final tabletsPerStripCtrl = TextEditingController(
-      text: (existing?.tabletsPerStrip ?? 0).toString(),
-    );
-    final pricePerStripCtrl = TextEditingController(
-      text: existing != null && existing.sellingPricePerStrip > 0
-          ? existing.sellingPricePerStrip.toString()
-          : '',
-    );
-    final boughtFromCtrl = TextEditingController(
-      text: existing?.boughtFrom ?? '',
-    );
-
-    await showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setStateDlg) => AlertDialog(
-          title: Text(existing == null ? 'Add Medicine' : 'Edit Medicine'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Brand Name *'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: genericCtrl,
-                  decoration: const InputDecoration(labelText: 'Generic Name'),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: catCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Category',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: unitCtrl,
-                        decoration: const InputDecoration(labelText: 'Unit'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: barcodeCtrl,
-                  decoration: const InputDecoration(labelText: 'Barcode / SKU'),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: priceCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Selling Price *',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: costCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Cost Price *',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: thresholdCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Low Stock Threshold',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Register by Strip',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: stripsPerBoxCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Strips per Box',
-                          helperText: '1 = not sold by strip',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: tabletsPerStripCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Tablets per Strip',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: pricePerStripCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Selling Price per Strip',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: boughtFromCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Bought From (supplier / where you buy it)',
-                  ),
-                ),
-                SwitchListTile(
-                  title: const Text('Requires Prescription (Rx)'),
-                  value: rxRequired,
-                  onChanged: (v) => setStateDlg(() => rxRequired = v),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ],
-            ),
+    if (saved == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            existing == null ? 'Medicine saved.' : 'Medicine updated.',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final name = nameCtrl.text.trim();
-                final price = double.tryParse(priceCtrl.text.trim()) ?? 0;
-                final cost = double.tryParse(costCtrl.text.trim()) ?? 0;
-                if (name.isEmpty || price <= 0) return;
-                final stripsPerBox =
-                    int.tryParse(stripsPerBoxCtrl.text.trim()) ?? 1;
-                final pricePerStrip =
-                    double.tryParse(pricePerStripCtrl.text.trim()) ?? 0;
-                // Without a strip price the POS would charge the full
-                // box price for a single strip, so require it here.
-                if (stripsPerBox > 1 && pricePerStrip <= 0) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Enter the Selling Price per Strip for a medicine sold by strip.',
-                      ),
-                    ),
-                  );
-                  return;
-                }
-
-                final med = Medicine(
-                  id: existing?.id ?? '',
-                  name: name,
-                  genericName: genericCtrl.text.trim(),
-                  category: catCtrl.text.trim(),
-                  unit: unitCtrl.text.trim(),
-                  barcode: barcodeCtrl.text.trim(),
-                  sellingPrice: price,
-                  costPrice: cost,
-                  lowStockThreshold:
-                      int.tryParse(thresholdCtrl.text.trim()) ?? 10,
-                  requiresPrescription: rxRequired,
-                  updatedAt: DateTime.now(),
-                  stripsPerBox: stripsPerBox < 1 ? 1 : stripsPerBox,
-                  tabletsPerStrip:
-                      int.tryParse(tabletsPerStripCtrl.text.trim()) ?? 0,
-                  sellingPricePerStrip: pricePerStrip,
-                  boughtFrom: boughtFromCtrl.text.trim(),
-                );
-                await ref
-                    .read(firestoreServiceProvider)
-                    .saveMedicine(med, actor);
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: const Text('Save'),
-            ),
-          ],
         ),
-      ),
-    );
+      );
+    }
   }
 
   Future<void> _showBatchDialog(
