@@ -89,9 +89,12 @@ class PharmacyNavDestination {
   });
 }
 
-/// Shared bottom navigation bar. Labels use a slightly smaller font so
-/// five tabs (Home, Inventory, Suppliers, Reports, More) fit on narrow
-/// phones without overflowing or being cut off.
+/// Shared bottom navigation bar: a floating rounded bar with a soft
+/// shadow. The selected button is a teal-to-blue gradient pill with a
+/// white icon and label; the others are quiet grey. Animated when the
+/// selection moves, and labels always show so five tabs
+/// (Home, Inventory, Suppliers, Reports, More) stay clear on narrow
+/// phones without overflowing.
 class PharmacyBottomNavBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
@@ -106,36 +109,81 @@ class PharmacyBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Theme(
-      data: theme.copyWith(
-        navigationBarTheme: theme.navigationBarTheme.copyWith(
-          labelTextStyle: WidgetStateProperty.resolveWith(
-            (states) => TextStyle(
-              fontSize: 11,
-              fontWeight: states.contains(WidgetState.selected)
-                  ? FontWeight.w800
-                  : FontWeight.w500,
-              color: states.contains(WidgetState.selected)
-                  ? const Color(0xFF0F766E)
-                  : const Color(0xFF5B7370),
-            ),
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    return Container(
+      margin: EdgeInsets.fromLTRB(12, 6, 12, 10 + bottomInset),
+      padding: const EdgeInsets.all(7),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: const Color(0xFFDDEBE8)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F766E).withValues(alpha: 0.16),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
           ),
-        ),
-      ),
-      child: NavigationBar(
-        height: 72,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        selectedIndex: selectedIndex,
-        onDestinationSelected: onDestinationSelected,
-        destinations: [
-          for (final d in destinations)
-            NavigationDestination(
-              icon: Icon(d.icon),
-              selectedIcon: Icon(d.selectedIcon),
-              label: d.label,
-            ),
         ],
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < destinations.length; i++)
+            Expanded(child: _button(i)),
+        ],
+      ),
+    );
+  }
+
+  Widget _button(int i) {
+    final d = destinations[i];
+    final selected = i == selectedIndex;
+    return InkWell(
+      borderRadius: BorderRadius.circular(21),
+      onTap: () => onDestinationSelected(i),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+        decoration: BoxDecoration(
+          gradient: selected
+              ? const LinearGradient(
+                  colors: [Color(0xFF14B8A6), Color(0xFF0284C7)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : null,
+          borderRadius: BorderRadius.circular(21),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFF0D9488).withValues(alpha: 0.4),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
+                  ),
+                ]
+              : null,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              selected ? d.selectedIcon : d.icon,
+              size: selected ? 24 : 22,
+              color: selected ? Colors.white : const Color(0xFF5B7370),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              d.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? Colors.white : const Color(0xFF5B7370),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
