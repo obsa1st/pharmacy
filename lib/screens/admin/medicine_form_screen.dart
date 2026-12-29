@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/batch.dart';
 import '../../models/medicine.dart';
 import '../../providers/app_providers.dart';
 
-/// Full page for adding a medicine (or editing an existing one).
-/// Opened from the Add Medicine button and Edit Medicine menu.
+/// Full page to register a drug: name, amount, by strip / by tablet,
+/// where it is bought, how it is bought (price per box) and how it is
+/// sold (price per strip and per tablet). Also used to edit a drug.
 class MedicineFormScreen extends ConsumerStatefulWidget {
   final Medicine? existing;
 
@@ -17,70 +20,92 @@ class MedicineFormScreen extends ConsumerStatefulWidget {
 
 class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
   late final TextEditingController _nameCtrl;
-  late final TextEditingController _genericCtrl;
-  late final TextEditingController _catCtrl;
-  late final TextEditingController _unitCtrl;
-  late final TextEditingController _barcodeCtrl;
-  late final TextEditingController _priceCtrl;
-  late final TextEditingController _costCtrl;
-  late final TextEditingController _thresholdCtrl;
+  late final TextEditingController _amountCtrl;
+  late final TextEditingController _batchCtrl;
   late final TextEditingController _stripsPerBoxCtrl;
   late final TextEditingController _tabletsPerStripCtrl;
-  late final TextEditingController _pricePerStripCtrl;
   late final TextEditingController _boughtFromCtrl;
-  late bool _rxRequired;
+  late final TextEditingController _buyingPriceCtrl;
+  late final TextEditingController _sellingPriceCtrl;
+  late final TextEditingController _pricePerStripCtrl;
+  late final TextEditingController _pricePerTabletCtrl;
+  late final TextEditingController _thresholdCtrl;
+  DateTime _expiryDate = DateTime.now().add(const Duration(days: 365));
   bool _saving = false;
 
   bool get _isEdit => widget.existing != null;
+  int get _stripsPerBox => int.tryParse(_stripsPerBoxCtrl.text.trim()) ?? 1;
+  int get _tabletsPerStrip =>
+      int.tryParse(_tabletsPerStripCtrl.text.trim()) ?? 0;
+  int get _amount => int.tryParse(_amountCtrl.text.trim()) ?? 0;
+  bool get _byStrip => _stripsPerBox > 1;
+  int get _totalStrips => _byStrip ? _amount * _stripsPerBox : _amount;
+  int get _totalTablets => _totalStrips * _tabletsPerStrip;
+  double get _buyingPrice => double.tryParse(_buyingPriceCtrl.text.trim()) ?? 0;
+  double get _pricePerStrip =>
+      double.tryParse(_pricePerStripCtrl.text.trim()) ?? 0;
 
   @override
   void initState() {
     super.initState();
-    final existing = widget.existing;
-    _nameCtrl = TextEditingController(text: existing?.name ?? '');
-    _genericCtrl = TextEditingController(text: existing?.genericName ?? '');
-    _catCtrl = TextEditingController(text: existing?.category ?? 'General');
-    _unitCtrl = TextEditingController(text: existing?.unit ?? 'Pack');
-    _barcodeCtrl = TextEditingController(text: existing?.barcode ?? '');
-    _priceCtrl = TextEditingController(
-      text: existing != null ? existing.sellingPrice.toString() : '',
-    );
-    _costCtrl = TextEditingController(
-      text: existing != null ? existing.costPrice.toString() : '',
-    );
-    _thresholdCtrl = TextEditingController(
-      text: (existing?.lowStockThreshold ?? 10).toString(),
-    );
+    final e = widget.existing;
+    _nameCtrl = TextEditingController(text: e?.name ?? '');
+    _amountCtrl = TextEditingController(text: '');
+    _batchCtrl = TextEditingController(text: '');
     _stripsPerBoxCtrl = TextEditingController(
-      text: (existing?.stripsPerBox ?? 1).toString(),
+      text: (e?.stripsPerBox ?? 1).toString(),
     );
     _tabletsPerStripCtrl = TextEditingController(
-      text: (existing?.tabletsPerStrip ?? 0).toString(),
+      text: (e?.tabletsPerStrip ?? 0).toString(),
+    );
+    _boughtFromCtrl = TextEditingController(text: e?.boughtFrom ?? '');
+    _buyingPriceCtrl = TextEditingController(
+      text: e != null && e.costPrice > 0 ? e.costPrice.toString() : '',
+    );
+    _sellingPriceCtrl = TextEditingController(
+      text: e != null && e.sellingPrice > 0 ? e.sellingPrice.toString() : '',
     );
     _pricePerStripCtrl = TextEditingController(
-      text: existing != null && existing.sellingPricePerStrip > 0
-          ? existing.sellingPricePerStrip.toString()
+      text: e != null && e.sellingPricePerStrip > 0
+          ? e.sellingPricePerStrip.toString()
           : '',
     );
-    _boughtFromCtrl = TextEditingController(text: existing?.boughtFrom ?? '');
-    _rxRequired = existing?.requiresPrescription ?? false;
+    _pricePerTabletCtrl = TextEditingController(
+      text: e != null && e.sellingPricePerTablet > 0
+          ? e.sellingPricePerTablet.toString()
+          : '',
+    );
+    _thresholdCtrl = TextEditingController(
+      text: (e?.lowStockThreshold ?? 10).toString(),
+    );
+    // Live totals (boxes -> strips -> tablets, prices) as admin types.
+    for (final ctrl in [
+      _amountCtrl,
+      _stripsPerBoxCtrl,
+      _tabletsPerStripCtrl,
+      _buyingPriceCtrl,
+      _pricePerStripCtrl,
+    ]) {
+      ctrl.addListener(() {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   @override
   void dispose() {
     for (final ctrl in [
       _nameCtrl,
-      _genericCtrl,
-      _catCtrl,
-      _unitCtrl,
-      _barcodeCtrl,
-      _priceCtrl,
-      _costCtrl,
-      _thresholdCtrl,
+      _amountCtrl,
+      _batchCtrl,
       _stripsPerBoxCtrl,
       _tabletsPerStripCtrl,
-      _pricePerStripCtrl,
       _boughtFromCtrl,
+      _buyingPriceCtrl,
+      _sellingPriceCtrl,
+      _pricePerStripCtrl,
+      _pricePerTabletCtrl,
+      _thresholdCtrl,
     ]) {
       ctrl.dispose();
     }
@@ -97,53 +122,105 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
     if (actor == null) return;
 
     final name = _nameCtrl.text.trim();
-    final price = double.tryParse(_priceCtrl.text.trim()) ?? 0;
-    final cost = double.tryParse(_costCtrl.text.trim()) ?? 0;
     if (name.isEmpty) {
-      _showMessage('Enter the Brand Name.');
+      _showMessage('Enter the Drug Name.');
       return;
     }
-    if (price <= 0) {
-      _showMessage('Enter the Selling Price.');
+    if (_stripsPerBox < 1) {
+      _showMessage('Strips per Box must be at least 1.');
       return;
     }
-    final stripsPerBox = int.tryParse(_stripsPerBoxCtrl.text.trim()) ?? 1;
-    final pricePerStrip = double.tryParse(_pricePerStripCtrl.text.trim()) ?? 0;
-    // Without a strip price the POS would charge the full
-    // box price for a single strip, so require it here.
-    if (stripsPerBox > 1 && pricePerStrip <= 0) {
+    if (_byStrip && _tabletsPerStrip <= 0) {
+      _showMessage('Enter Tablets per Strip — register the strip by tablet.');
+      return;
+    }
+    if (_byStrip && _pricePerStrip <= 0) {
+      _showMessage('Enter How You Sell: Selling Price per Strip.');
+      return;
+    }
+    if (_buyingPrice <= 0) {
       _showMessage(
-        'Enter the Selling Price per Strip for a medicine sold by strip.',
+        _byStrip
+            ? 'Enter How You Buy: Buying Price per Box.'
+            : 'Enter How You Buy: Buying Price.',
       );
       return;
+    }
+    var sellingPrice = double.tryParse(_sellingPriceCtrl.text.trim()) ?? 0;
+    if (sellingPrice <= 0 && _byStrip) {
+      // Box selling price from the strip price.
+      sellingPrice = _pricePerStrip * _stripsPerBox;
+    }
+    if (sellingPrice <= 0) {
+      _showMessage('Enter How You Sell: Selling Price.');
+      return;
+    }
+    var pricePerTablet = double.tryParse(_pricePerTabletCtrl.text.trim()) ?? 0;
+    if (pricePerTablet <= 0 && _tabletsPerStrip > 0 && _pricePerStrip > 0) {
+      pricePerTablet = _pricePerStrip / _tabletsPerStrip;
+    }
+    final boughtFrom = _boughtFromCtrl.text.trim();
+    if (!_isEdit && _amount > 0) {
+      if (boughtFrom.isEmpty) {
+        _showMessage('Enter Where You Buy it (supplier).');
+        return;
+      }
+      if (_batchCtrl.text.trim().isEmpty) {
+        _showMessage('Enter the Batch Number for this amount.');
+        return;
+      }
     }
 
     final med = Medicine(
       id: widget.existing?.id ?? '',
       name: name,
-      genericName: _genericCtrl.text.trim(),
-      category: _catCtrl.text.trim(),
-      unit: _unitCtrl.text.trim(),
-      barcode: _barcodeCtrl.text.trim(),
-      sellingPrice: price,
-      costPrice: cost,
+      // Name only is asked on the form; keep old values when editing.
+      genericName: (widget.existing?.genericName.isNotEmpty ?? false)
+          ? widget.existing!.genericName
+          : name,
+      category: widget.existing?.category ?? 'General',
+      unit: widget.existing?.unit ?? 'Pack',
+      barcode: widget.existing?.barcode ?? '',
+      sellingPrice: sellingPrice,
+      // Buying price per box for by-strip drugs, per unit otherwise.
+      costPrice: _buyingPrice,
       lowStockThreshold: int.tryParse(_thresholdCtrl.text.trim()) ?? 10,
-      requiresPrescription: _rxRequired,
+      requiresPrescription: widget.existing?.requiresPrescription ?? false,
       updatedAt: DateTime.now(),
-      stripsPerBox: stripsPerBox < 1 ? 1 : stripsPerBox,
-      tabletsPerStrip: int.tryParse(_tabletsPerStripCtrl.text.trim()) ?? 0,
-      sellingPricePerStrip: pricePerStrip,
-      boughtFrom: _boughtFromCtrl.text.trim(),
+      stripsPerBox: _stripsPerBox,
+      tabletsPerStrip: _tabletsPerStrip,
+      sellingPricePerStrip: _pricePerStrip,
+      sellingPricePerTablet: pricePerTablet,
+      boughtFrom: boughtFrom,
     );
 
     setState(() => _saving = true);
     try {
-      await ref.read(firestoreServiceProvider).saveMedicine(med, actor);
+      final service = ref.read(firestoreServiceProvider);
+      final medicineId = await service.saveMedicine(med, actor);
+      // Registering a new drug with an amount also puts that amount
+      // into stock as its first batch (boxes counted as strips).
+      if (!_isEdit && _amount > 0) {
+        await service.saveBatch(
+          MedicineBatch(
+            id: '',
+            medicineId: medicineId,
+            batchNumber: _batchCtrl.text.trim(),
+            quantity: _totalStrips,
+            expiryDate: _expiryDate,
+            costPrice: _byStrip ? _buyingPrice / _stripsPerBox : _buyingPrice,
+            supplierId: '',
+            boughtFrom: boughtFrom,
+            receivedAt: DateTime.now(),
+          ),
+          actor,
+        );
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
-        _showMessage('Could not save medicine: $e');
+        _showMessage('Could not save drug: $e');
       }
     }
   }
@@ -167,91 +244,47 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
     );
   }
 
+  String _money(double value) => value.toStringAsFixed(2);
+
   @override
   Widget build(BuildContext context) {
     const decimalKeyboard = TextInputType.numberWithOptions(decimal: true);
+    final buyingPerStrip = _byStrip
+        ? _buyingPrice / _stripsPerBox
+        : _buyingPrice;
+    final buyingPerTablet = _tabletsPerStrip > 0
+        ? buyingPerStrip / _tabletsPerStrip
+        : 0.0;
+    final autoPricePerTablet = _tabletsPerStrip > 0 && _pricePerStrip > 0
+        ? _pricePerStrip / _tabletsPerStrip
+        : 0.0;
+
     return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'Edit Medicine' : 'Add Medicine')),
+      appBar: AppBar(title: Text(_isEdit ? 'Edit Drug' : 'Register Drug')),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          _section('Medicine Details', [
+          _section('1. Drug Name', [
             TextField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(labelText: 'Brand Name *'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _genericCtrl,
-              decoration: const InputDecoration(labelText: 'Generic Name'),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _catCtrl,
-                    decoration: const InputDecoration(labelText: 'Category'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _unitCtrl,
-                    decoration: const InputDecoration(labelText: 'Unit'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _barcodeCtrl,
-              decoration: const InputDecoration(labelText: 'Barcode / SKU'),
-            ),
-            SwitchListTile(
-              title: const Text('Requires Prescription (Rx)'),
-              value: _rxRequired,
-              onChanged: (v) => setState(() => _rxRequired = v),
-              contentPadding: EdgeInsets.zero,
+              decoration: const InputDecoration(labelText: 'Drug Name *'),
             ),
           ]),
           const SizedBox(height: 12),
-          _section('Prices', [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _priceCtrl,
-                    keyboardType: decimalKeyboard,
-                    decoration: const InputDecoration(
-                      labelText: 'Selling Price *',
-                    ),
-                  ),
+          _section('2. Drug Amount — by Strip, by Tablet', [
+            if (!_isEdit) ...[
+              TextField(
+                controller: _amountCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: _byStrip
+                      ? 'Drug Amount Bought (boxes)'
+                      : 'Drug Amount Bought (units)',
+                  helperText: 'Amount you are putting into stock now',
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _costCtrl,
-                    keyboardType: decimalKeyboard,
-                    decoration: const InputDecoration(
-                      labelText: 'Cost Price *',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _thresholdCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Low Stock Threshold',
-                helperText: 'Notify admin when stock is at or below this',
               ),
-            ),
-          ]),
-          const SizedBox(height: 12),
-          _section('Register by Strip', [
+              const SizedBox(height: 12),
+            ],
             Row(
               children: [
                 Expanded(
@@ -259,7 +292,7 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
                     controller: _stripsPerBoxCtrl,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Strips per Box',
+                      labelText: 'Strips per Box *',
                       helperText: '1 = not sold by strip',
                     ),
                   ),
@@ -270,25 +303,127 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
                     controller: _tabletsPerStripCtrl,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Tablets per Strip',
+                      labelText: 'Tablets per Strip *',
+                      helperText: 'Register the strip by tablet',
                     ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.teal.shade50,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                _isEdit
+                    ? '1 box = $_stripsPerBox strips = '
+                          '${_stripsPerBox * _tabletsPerStrip} tablets'
+                    : _byStrip
+                    ? '$_amount boxes = $_totalStrips strips = '
+                          '$_totalTablets tablets in stock'
+                    : '$_amount units in stock'
+                          '${_tabletsPerStrip > 0 ? ' = $_totalTablets tablets' : ''}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            if (!_isEdit) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _batchCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Batch Number',
+                  helperText: 'Required when amount is more than 0',
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Expiry Date'),
+                subtitle: Text(DateFormat('yyyy-MM-dd').format(_expiryDate)),
+                trailing: const Icon(Icons.calendar_today),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _expiryDate,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2035),
+                  );
+                  if (picked != null) setState(() => _expiryDate = picked);
+                },
+              ),
+            ],
             TextField(
-              controller: _pricePerStripCtrl,
-              keyboardType: decimalKeyboard,
+              controller: _thresholdCtrl,
+              keyboardType: TextInputType.number,
               decoration: const InputDecoration(
-                labelText: 'Selling Price per Strip',
+                labelText: 'Low Stock Threshold (strips)',
+                helperText: 'Notify admin when stock is at or below this',
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          _section('3. Where You Buy & How You Buy', [
+            TextField(
+              controller: _boughtFromCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Where You Buy (supplier) *',
               ),
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: _boughtFromCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Bought From (supplier / where you buy it)',
+              controller: _buyingPriceCtrl,
+              keyboardType: decimalKeyboard,
+              decoration: InputDecoration(
+                labelText: _byStrip
+                    ? 'How You Buy — Buying Price per Box (ETB) *'
+                    : 'How You Buy — Buying Price (ETB) *',
+              ),
+            ),
+            if (_buyingPrice > 0 && _byStrip) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Buying: ETB ${_money(buyingPerStrip)} per strip'
+                '${buyingPerTablet > 0 ? ' • ETB ${_money(buyingPerTablet)} per tablet' : ''}',
+              ),
+            ],
+          ]),
+          const SizedBox(height: 12),
+          _section('4. How You Sell — by Strip, by Tablet', [
+            if (_byStrip) ...[
+              TextField(
+                controller: _pricePerStripCtrl,
+                keyboardType: decimalKeyboard,
+                decoration: const InputDecoration(
+                  labelText: 'Selling Price per Strip (ETB) *',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _pricePerTabletCtrl,
+                keyboardType: decimalKeyboard,
+                decoration: InputDecoration(
+                  labelText: 'Selling Price per Tablet (ETB)',
+                  helperText: autoPricePerTablet > 0
+                      ? 'Leave empty to use ETB ${_money(autoPricePerTablet)} '
+                            '(strip price ÷ tablets)'
+                      : 'Price for one tablet',
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: _sellingPriceCtrl,
+              keyboardType: decimalKeyboard,
+              decoration: InputDecoration(
+                labelText: _byStrip
+                    ? 'Selling Price per Box (ETB)'
+                    : 'Selling Price (ETB) *',
+                helperText: _byStrip
+                    ? 'Leave empty to use strip price × strips per box'
+                    : null,
               ),
             ),
           ]),
@@ -302,7 +437,7 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.save),
-            label: Text(_isEdit ? 'Save Changes' : 'Save Medicine'),
+            label: Text(_isEdit ? 'Save Changes' : 'Register Drug'),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
             ),

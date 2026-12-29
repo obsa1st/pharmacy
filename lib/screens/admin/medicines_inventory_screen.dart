@@ -131,7 +131,7 @@ class _MedicinesInventoryScreenState
                         ),
                         subtitle: Text(
                           med.soldByStrip
-                              ? '${med.genericName} • $currency${med.effectiveSellingPrice.toStringAsFixed(2)} / Strip • ${med.stripsPerBox} strips/box${med.tabletsPerStrip > 0 ? ' • ${med.tabletsPerStrip} tabs/strip' : ''}${med.boughtFrom.isNotEmpty ? '\nBought from: ${med.boughtFrom}' : ''}\nStock: $activeQty strips (${(activeQty / med.stripsPerBox).toStringAsFixed(1)} boxes)'
+                              ? '${med.genericName} • $currency${med.effectiveSellingPrice.toStringAsFixed(2)} / Strip${med.effectiveSellingPricePerTablet > 0 ? ' • $currency${med.effectiveSellingPricePerTablet.toStringAsFixed(2)} / Tablet' : ''} • ${med.stripsPerBox} strips/box${med.tabletsPerStrip > 0 ? ' • ${med.tabletsPerStrip} tabs/strip' : ''}${med.boughtFrom.isNotEmpty ? '\nBought from: ${med.boughtFrom}' : ''}\nStock: $activeQty strips (${(activeQty / med.stripsPerBox).toStringAsFixed(1)} boxes${med.tabletsPerStrip > 0 ? ' = ${activeQty * med.tabletsPerStrip} tablets' : ''})'
                               : '${med.genericName} • $currency${med.sellingPrice.toStringAsFixed(2)} / ${med.unit}${med.boughtFrom.isNotEmpty ? '\nBought from: ${med.boughtFrom}' : ''}',
                         ),
                         trailing: PopupMenuButton<String>(

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacey_app/core/sales_summary.dart';
 import 'package:pharmacey_app/models/batch.dart';
+import 'package:pharmacey_app/models/medicine.dart';
 import 'package:pharmacey_app/models/purchase_order.dart';
 import 'package:pharmacey_app/models/sale.dart';
 
@@ -160,6 +161,33 @@ void main() {
       expect(summary.first.amount, 150);
       expect(summary.last.quantity, 1);
       expect(summary.last.unitLabel, 'units');
+    });
+  });
+
+  group('Drug registration by strip and tablet', () {
+    test('buying per box and selling per strip give per-tablet prices', () {
+      final med = Medicine(
+        id: 'm1',
+        name: 'Amoxicillin',
+        genericName: 'Amoxicillin',
+        category: 'Antibiotic',
+        unit: 'Box',
+        barcode: '',
+        sellingPrice: 300,
+        costPrice: 200, // buying price per box
+        lowStockThreshold: 10,
+        requiresPrescription: false,
+        updatedAt: DateTime(2026, 12, 29),
+        stripsPerBox: 10,
+        tabletsPerStrip: 10,
+        sellingPricePerStrip: 30,
+        boughtFrom: 'Supplier A',
+      );
+      expect(med.buyingPricePerStrip, 20);
+      expect(med.buyingPricePerTablet, 2);
+      // No tablet price registered: strip price / tablets per strip.
+      expect(med.effectiveSellingPricePerTablet, 3);
+      expect(med.toMap()['boughtFrom'], 'Supplier A');
     });
   });
 }

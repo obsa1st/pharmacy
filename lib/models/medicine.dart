@@ -18,14 +18,27 @@ class Medicine {
   final int stripsPerBox;
   final int tabletsPerStrip;
   final double sellingPricePerStrip;
+  // Selling price for one tablet, registered alongside the strip price.
+  final double sellingPricePerTablet;
   final String boughtFrom; // supplier / where the drug was bought
 
   bool get soldByStrip => stripsPerBox > 1;
-  double get effectiveSellingPrice =>
-      soldByStrip && sellingPricePerStrip > 0
-          ? sellingPricePerStrip
-          : sellingPrice;
+  double get effectiveSellingPrice => soldByStrip && sellingPricePerStrip > 0
+      ? sellingPricePerStrip
+      : sellingPrice;
   String get effectiveUnit => soldByStrip ? 'Strip' : unit;
+
+  /// [costPrice] is the buying price per box for by-strip medicines
+  /// (per unit otherwise), matching purchase orders.
+  double get buyingPricePerStrip =>
+      soldByStrip ? costPrice / stripsPerBox : costPrice;
+  double get buyingPricePerTablet =>
+      tabletsPerStrip > 0 ? buyingPricePerStrip / tabletsPerStrip : 0;
+  double get effectiveSellingPricePerTablet => sellingPricePerTablet > 0
+      ? sellingPricePerTablet
+      : (tabletsPerStrip > 0 && sellingPricePerStrip > 0
+            ? sellingPricePerStrip / tabletsPerStrip
+            : 0);
 
   const Medicine({
     required this.id,
@@ -42,6 +55,7 @@ class Medicine {
     this.stripsPerBox = 1,
     this.tabletsPerStrip = 0,
     this.sellingPricePerStrip = 0,
+    this.sellingPricePerTablet = 0,
     this.boughtFrom = '',
   });
 
@@ -62,6 +76,8 @@ class Medicine {
       tabletsPerStrip: (map['tabletsPerStrip'] as num?)?.toInt() ?? 0,
       sellingPricePerStrip:
           (map['sellingPricePerStrip'] as num?)?.toDouble() ?? 0.0,
+      sellingPricePerTablet:
+          (map['sellingPricePerTablet'] as num?)?.toDouble() ?? 0.0,
       boughtFrom: map['boughtFrom'] as String? ?? '',
     );
   }
@@ -81,6 +97,7 @@ class Medicine {
       'stripsPerBox': stripsPerBox,
       'tabletsPerStrip': tabletsPerStrip,
       'sellingPricePerStrip': sellingPricePerStrip,
+      'sellingPricePerTablet': sellingPricePerTablet,
       'boughtFrom': boughtFrom,
     };
   }
@@ -101,6 +118,7 @@ class Medicine {
       'stripsPerBox': stripsPerBox,
       'tabletsPerStrip': tabletsPerStrip,
       'sellingPricePerStrip': sellingPricePerStrip,
+      'sellingPricePerTablet': sellingPricePerTablet,
       'boughtFrom': boughtFrom,
     };
   }
@@ -119,6 +137,7 @@ class Medicine {
     int? stripsPerBox,
     int? tabletsPerStrip,
     double? sellingPricePerStrip,
+    double? sellingPricePerTablet,
     String? boughtFrom,
   }) {
     return Medicine(
@@ -136,6 +155,8 @@ class Medicine {
       stripsPerBox: stripsPerBox ?? this.stripsPerBox,
       tabletsPerStrip: tabletsPerStrip ?? this.tabletsPerStrip,
       sellingPricePerStrip: sellingPricePerStrip ?? this.sellingPricePerStrip,
+      sellingPricePerTablet:
+          sellingPricePerTablet ?? this.sellingPricePerTablet,
       boughtFrom: boughtFrom ?? this.boughtFrom,
     );
   }
