@@ -54,3 +54,22 @@ flutter {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
+
+// Digital pharmacy app icon: PNGs are stored as base64 text in icon/ and
+// decoded into res/mipmap-* before every build, so the icon stays in Git.
+val installAppIcon by tasks.registering {
+    doLast {
+        listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi").forEach { density ->
+            val encoded = layout.projectDirectory.file("icon/ic_launcher-$density.png.b64").asFile
+            if (encoded.exists()) {
+                val target = layout.projectDirectory
+                    .file("src/main/res/mipmap-$density/ic_launcher.png").asFile
+                target.parentFile.mkdirs()
+                target.writeBytes(
+                    java.util.Base64.getMimeDecoder().decode(encoded.readText())
+                )
+            }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(installAppIcon) }
