@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pharmacey_app/core/sales_summary.dart';
 import 'package:pharmacey_app/models/batch.dart';
 import 'package:pharmacey_app/models/purchase_order.dart';
 import 'package:pharmacey_app/models/sale.dart';
@@ -94,6 +95,71 @@ void main() {
       });
       expect(item.stockQuantity, 5);
       expect(item.stockUnitCost, 40);
+    });
+  });
+
+  group('Sales period and drugs-sold summary', () {
+    Sale saleAt(DateTime when, List<SaleItem> items) => Sale(
+      id: 's-${when.microsecondsSinceEpoch}',
+      receiptNumber: 'RCP',
+      cashierId: 'c1',
+      cashierName: 'Alice',
+      items: items,
+      subtotal: 0,
+      taxAmount: 0,
+      totalAmount: 0,
+      paymentMethod: 'cash',
+      amountTendered: 0,
+      changeDue: 0,
+      createdAt: when,
+    );
+
+    const stripItem = SaleItem(
+      medicineId: 'm1',
+      medicineName: 'Amoxicillin',
+      batchId: 'b1',
+      batchNumber: 'B1',
+      quantity: 3,
+      soldByStrip: true,
+      unitPrice: 25,
+      costPrice: 10,
+    );
+
+    test('year filter keeps this year and drops last year', () {
+      final now = DateTime(2026, 12, 29);
+      final sales = [
+        saleAt(DateTime(2026, 1, 5), [stripItem]),
+        saleAt(DateTime(2025, 12, 31), [stripItem]),
+        saleAt(DateTime(2026, 12, 29), [stripItem]),
+      ];
+      expect(filterSalesByPeriod(sales, SalesPeriod.year, now: now).length, 2);
+      expect(filterSalesByPeriod(sales, SalesPeriod.today, now: now).length, 1);
+      expect(filterSalesByPeriod(sales, SalesPeriod.month, now: now).length, 1);
+    });
+
+    test('summarizes strips sold per drug, most-sold first', () {
+      final sales = [
+        saleAt(DateTime(2026, 12, 29), [stripItem]),
+        saleAt(DateTime(2026, 12, 29), [
+          stripItem,
+          const SaleItem(
+            medicineId: 'm2',
+            medicineName: 'Syrup',
+            batchId: 'b2',
+            batchNumber: 'B2',
+            quantity: 1,
+            unitPrice: 80,
+            costPrice: 50,
+          ),
+        ]),
+      ];
+      final summary = summarizeDrugSales(sales);
+      expect(summary.first.medicineName, 'Amoxicillin');
+      expect(summary.first.quantity, 6);
+      expect(summary.first.unitLabel, 'strips');
+      expect(summary.first.amount, 150);
+      expect(summary.last.quantity, 1);
+      expect(summary.last.unitLabel, 'units');
     });
   });
 }

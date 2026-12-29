@@ -7,7 +7,9 @@ import '../../models/expense.dart';
 import '../../models/purchase_order.dart';
 import '../../models/medicine.dart';
 import '../../models/sale.dart';
+import '../../core/sales_summary.dart';
 import '../../providers/app_providers.dart';
+import '../../widgets/sales_period_widgets.dart';
 
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
@@ -17,21 +19,9 @@ class ReportsScreen extends ConsumerStatefulWidget {
 }
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
-  String _period = 'today'; // today | week | month | all
+  SalesPeriod _period = SalesPeriod.today;
 
-  DateTime? get _cutoff {
-    final now = DateTime.now();
-    switch (_period) {
-      case 'today':
-        return DateTime(now.year, now.month, now.day);
-      case 'week':
-        return now.subtract(const Duration(days: 7));
-      case 'month':
-        return DateTime(now.year, now.month, 1);
-      default:
-        return null;
-    }
-  }
+  DateTime? get _cutoff => _period.cutoff(DateTime.now());
 
   @override
   Widget build(BuildContext context) {
@@ -74,15 +64,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'today', label: Text('Today')),
-                ButtonSegment(value: 'week', label: Text('This Week')),
-                ButtonSegment(value: 'month', label: Text('This Month')),
-                ButtonSegment(value: 'all', label: Text('All')),
-              ],
-              selected: {_period},
-              onSelectionChanged: (s) => setState(() => _period = s.first),
+            child: SalesPeriodChips(
+              selected: _period,
+              onChanged: (period) => setState(() => _period = period),
             ),
           ),
           Expanded(
@@ -162,6 +146,8 @@ class _SalesReportTab extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 8),
+        SoldByDrugSection(sales: sales, currency: currency),
         const SizedBox(height: 8),
         ...sales.map(
           (s) => Card(
