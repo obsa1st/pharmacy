@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/app_settings.dart';
+import '../../models/app_user.dart';
 import '../../providers/app_providers.dart';
 
 class AdminMoreScreen extends ConsumerWidget {
@@ -17,7 +18,7 @@ class AdminMoreScreen extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.people, color: Colors.teal),
             title: const Text('Manage Cashier Accounts'),
-            subtitle: const Text('Create, enable, or disable cashiers'),
+            subtitle: const Text('Create, enable, disable, or delete cashiers'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(
               context,
@@ -95,7 +96,7 @@ class _CashiersScreen extends ConsumerWidget {
             itemBuilder: (context, i) {
               final c = cashiers[i];
               return Card(
-                child: SwitchListTile(
+                child: ListTile(
                   title: Text(
                     c.name,
                     style: const TextStyle(fontWeight: FontWeight.bold),
@@ -103,12 +104,24 @@ class _CashiersScreen extends ConsumerWidget {
                   subtitle: Text(
                     '${c.email}${c.phone.isNotEmpty ? ' • ${c.phone}' : ''} • ${c.isActive ? "Active" : "Disabled"}',
                   ),
-                  value: c.isActive,
-                  onChanged: (val) async {
-                    await ref
-                        .read(authServiceProvider)
-                        .toggleCashierActive(uid: c.uid, isActive: val);
-                  },
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Switch(
+                        value: c.isActive,
+                        onChanged: (val) async {
+                          await ref
+                              .read(authServiceProvider)
+                              .toggleCashierActive(uid: c.uid, isActive: val);
+                        },
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        tooltip: 'Delete Cashier',
+                        onPressed: () => _confirmDeleteCashier(context, ref, c),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
@@ -116,6 +129,55 @@ class _CashiersScreen extends ConsumerWidget {
         },
       ),
     );
+  }
+
+  Future<void> _confirmDeleteCashier(
+    BuildContext context,
+    WidgetRef ref,
+    AppUser cashier,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Cashier?'),
+        content: Text(
+          'Delete ${cashier.name} (${cashier.email})?\n\n'
+          'They will be removed from the list and cannot log in again. '
+          'Their past sales stay in your reports.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref
+          .read(authServiceProvider)
+          .deleteCashier(
+            uid: cashier.uid,
+            name: cashier.name,
+            email: cashier.email,
+          );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Cashier ${cashier.name} deleted.')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
+    }
   }
 
   Future<void> _showCreateCashierDialog(

@@ -71,6 +71,47 @@ export const createCashierUser = onCall(async (request) => {
 });
 
 /**
+ * Admin-only callable to fully delete a Cashier account: removes the
+ * Firebase Auth login and the Firestore profile. Past sales are kept
+ * (they store the cashier name), so reports stay correct.
+ */
+export const deleteCashierUser = onCall(async (request) => {
+  const adminData = await assertAdmin(request.auth?.uid);
+  const { uid } = request.data as { uid?: string };
+  if (!uid) {
+    throw new HttpsError('invalid-argument', 'Cashier uid is required.');
+  }
+  if (uid === request.auth!.uid) {
+    throw new HttpsError('failed-precondition', 'You cannot delete yourself.');
+  }
+  const targetSnap = await db.collection('users').doc(uid).get();
+  const target = targetSnap.data();
+  if (!targetSnap.exists || !target || target.role !== 'cashier') {
+    throw new HttpsError('not-found', 'Cashier account not found.');
+  }
+
+  try {
+    await admin.auth().deleteUser(uid);
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code !== 'auth/user-not-found') throw e;
+  }
+  await db.collection('users').doc(uid).delete();
+  await db.collection('audit_logs').add({
+    actorId: request.auth!.uid,
+    actorName: adminData.name || 'Admin',
+    actorRole: 'admin',
+    action: 'DELETE_CASHIER',
+    entityType: 'user',
+    entityId: uid,
+    details: `Deleted cashier account ${target.name || ''} (${target.email || ''})`,
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  });
+
+  return { uid };
+});
+
+/**
  * Idempotent sale processor for online & offline-synced sales.
  *
  * Guarantees:

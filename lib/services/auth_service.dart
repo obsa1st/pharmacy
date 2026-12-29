@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -122,6 +123,46 @@ class AuthService {
     await _db.collection(AppConstants.usersCol).doc(uid).update({
       'isActive': isActive,
     });
+  }
+
+  /// Admin-only: delete a cashier account. Uses the deleteCashierUser
+  /// Cloud Function when deployed (removes the Firebase Auth login too);
+  /// if Functions are not deployed yet, removes the Firestore profile,
+  /// which already blocks login ("User profile not found") and removes
+  /// the cashier from the list. Past sales are kept either way.
+  Future<void> deleteCashier({
+    required String uid,
+    required String name,
+    required String email,
+  }) async {
+    final adminUser = _auth.currentUser;
+    if (adminUser != null && adminUser.uid == uid) {
+      throw Exception('You cannot delete your own account.');
+    }
+    try {
+      await FirebaseFunctions.instance.httpsCallable('deleteCashierUser').call({
+        'uid': uid,
+      });
+      return;
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code != 'not-found' && e.code != 'unavailable') {
+        throw Exception(e.message ?? 'Could not delete cashier.');
+      }
+      // Function not deployed: fall through to profile deletion.
+    }
+    await _db.collection(AppConstants.usersCol).doc(uid).delete();
+    if (adminUser != null) {
+      await _db.collection(AppConstants.auditLogsCol).add({
+        'actorId': adminUser.uid,
+        'actorName': adminUser.displayName ?? 'Admin',
+        'actorRole': AppConstants.roleAdmin,
+        'action': 'DELETE_CASHIER',
+        'entityType': 'user',
+        'entityId': uid,
+        'details': 'Deleted cashier account $name ($email)',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
   }
 
   Future<void> sendPasswordReset(String email) async {
