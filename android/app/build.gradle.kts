@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -66,7 +68,7 @@ val installAppIcon by tasks.registering {
                     .file("src/main/res/mipmap-$density/ic_launcher.png").asFile
                 target.parentFile.mkdirs()
                 target.writeBytes(
-                    java.util.Base64.getMimeDecoder().decode(encoded.readText())
+                    Base64.getMimeDecoder().decode(encoded.readText())
                 )
             }
         }
