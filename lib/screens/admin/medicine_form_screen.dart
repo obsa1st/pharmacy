@@ -123,27 +123,23 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
 
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      _showMessage('Enter the Drug Name.');
+      _showMessage('Enter Name.');
       return;
     }
     if (_stripsPerBox < 1) {
-      _showMessage('Strips per Box must be at least 1.');
+      _showMessage('Strips/Box: min 1.');
       return;
     }
     if (_byStrip && _tabletsPerStrip <= 0) {
-      _showMessage('Enter Tablets per Strip — register the strip by tablet.');
+      _showMessage('Enter Tablets/Strip.');
       return;
     }
     if (_byStrip && _pricePerStrip <= 0) {
-      _showMessage('Enter How You Sell: Selling Price per Strip.');
+      _showMessage('Enter Sell Price/Strip.');
       return;
     }
     if (_buyingPrice <= 0) {
-      _showMessage(
-        _byStrip
-            ? 'Enter How You Buy: Buying Price per Box.'
-            : 'Enter How You Buy: Buying Price.',
-      );
+      _showMessage(_byStrip ? 'Enter Buy Price/Box.' : 'Enter Buy Price.');
       return;
     }
     var sellingPrice = double.tryParse(_sellingPriceCtrl.text.trim()) ?? 0;
@@ -152,7 +148,7 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
       sellingPrice = _pricePerStrip * _stripsPerBox;
     }
     if (sellingPrice <= 0) {
-      _showMessage('Enter How You Sell: Selling Price.');
+      _showMessage('Enter Sell Price.');
       return;
     }
     var pricePerTablet = double.tryParse(_pricePerTabletCtrl.text.trim()) ?? 0;
@@ -162,11 +158,11 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
     final boughtFrom = _boughtFromCtrl.text.trim();
     if (!_isEdit && _amount > 0) {
       if (boughtFrom.isEmpty) {
-        _showMessage('Enter Where You Buy it (supplier).');
+        _showMessage('Enter Bought From.');
         return;
       }
       if (_batchCtrl.text.trim().isEmpty) {
-        _showMessage('Enter the Batch Number for this amount.');
+        _showMessage('Enter Batch.');
         return;
       }
     }
@@ -220,7 +216,7 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
-        _showMessage('Could not save drug: $e');
+        _showMessage('Save failed: $e');
       }
     }
   }
@@ -264,23 +260,20 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          _section('1. Drug Name', [
+          _section('1. Name', [
             TextField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(labelText: 'Drug Name *'),
+              decoration: const InputDecoration(labelText: 'Name *'),
             ),
           ]),
           const SizedBox(height: 12),
-          _section('2. Drug Amount — by Strip, by Tablet', [
+          _section('2. Amount', [
             if (!_isEdit) ...[
               TextField(
                 controller: _amountCtrl,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
-                  labelText: _byStrip
-                      ? 'Drug Amount Bought (boxes)'
-                      : 'Drug Amount Bought (units)',
-                  helperText: 'Amount you are putting into stock now',
+                  labelText: _byStrip ? 'Boxes' : 'Units',
                 ),
               ),
               const SizedBox(height: 12),
@@ -292,8 +285,7 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
                     controller: _stripsPerBoxCtrl,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Strips per Box *',
-                      helperText: '1 = not sold by strip',
+                      labelText: 'Strips/Box *',
                     ),
                   ),
                 ),
@@ -303,8 +295,7 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
                     controller: _tabletsPerStripCtrl,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Tablets per Strip *',
-                      helperText: 'Register the strip by tablet',
+                      labelText: 'Tablets/Strip *',
                     ),
                   ),
                 ),
@@ -320,13 +311,13 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
               ),
               child: Text(
                 _isEdit
-                    ? '1 box = $_stripsPerBox strips = '
-                          '${_stripsPerBox * _tabletsPerStrip} tablets'
+                    ? '1 box = $_stripsPerBox strip = '
+                          '${_stripsPerBox * _tabletsPerStrip} tablet'
                     : _byStrip
-                    ? '$_amount boxes = $_totalStrips strips = '
-                          '$_totalTablets tablets in stock'
-                    : '$_amount units in stock'
-                          '${_tabletsPerStrip > 0 ? ' = $_totalTablets tablets' : ''}',
+                    ? '$_amount box = $_totalStrips strip = '
+                          '$_totalTablets tablet'
+                    : '$_amount unit'
+                          '${_tabletsPerStrip > 0 ? ' = $_totalTablets tablet' : ''}',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -334,14 +325,11 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
               const SizedBox(height: 12),
               TextField(
                 controller: _batchCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Batch Number',
-                  helperText: 'Required when amount is more than 0',
-                ),
+                decoration: const InputDecoration(labelText: 'Batch'),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Expiry Date'),
+                title: const Text('Expiry'),
                 subtitle: Text(DateFormat('yyyy-MM-dd').format(_expiryDate)),
                 trailing: const Icon(Icons.calendar_today),
                 onTap: () async {
@@ -358,19 +346,14 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
             TextField(
               controller: _thresholdCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Low Stock Threshold (strips)',
-                helperText: 'Notify admin when stock is at or below this',
-              ),
+              decoration: const InputDecoration(labelText: 'Low Stock (strip)'),
             ),
           ]),
           const SizedBox(height: 12),
-          _section('3. Where You Buy & How You Buy', [
+          _section('3. Buy', [
             TextField(
               controller: _boughtFromCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Where You Buy (supplier) *',
-              ),
+              decoration: const InputDecoration(labelText: 'Bought From *'),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -378,26 +361,26 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
               keyboardType: decimalKeyboard,
               decoration: InputDecoration(
                 labelText: _byStrip
-                    ? 'How You Buy — Buying Price per Box (ETB) *'
-                    : 'How You Buy — Buying Price (ETB) *',
+                    ? 'Buy Price/Box (ETB) *'
+                    : 'Buy Price (ETB) *',
               ),
             ),
             if (_buyingPrice > 0 && _byStrip) ...[
               const SizedBox(height: 8),
               Text(
-                'Buying: ETB ${_money(buyingPerStrip)} per strip'
-                '${buyingPerTablet > 0 ? ' • ETB ${_money(buyingPerTablet)} per tablet' : ''}',
+                'Strip: ETB ${_money(buyingPerStrip)}'
+                '${buyingPerTablet > 0 ? ' • Tablet: ETB ${_money(buyingPerTablet)}' : ''}',
               ),
             ],
           ]),
           const SizedBox(height: 12),
-          _section('4. How You Sell — by Strip, by Tablet', [
+          _section('4. Sell', [
             if (_byStrip) ...[
               TextField(
                 controller: _pricePerStripCtrl,
                 keyboardType: decimalKeyboard,
                 decoration: const InputDecoration(
-                  labelText: 'Selling Price per Strip (ETB) *',
+                  labelText: 'Sell Price/Strip (ETB) *',
                 ),
               ),
               const SizedBox(height: 12),
@@ -405,11 +388,10 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
                 controller: _pricePerTabletCtrl,
                 keyboardType: decimalKeyboard,
                 decoration: InputDecoration(
-                  labelText: 'Selling Price per Tablet (ETB)',
+                  labelText: 'Sell Price/Tablet (ETB)',
                   helperText: autoPricePerTablet > 0
-                      ? 'Leave empty to use ETB ${_money(autoPricePerTablet)} '
-                            '(strip price ÷ tablets)'
-                      : 'Price for one tablet',
+                      ? 'Empty = ETB ${_money(autoPricePerTablet)}'
+                      : null,
                 ),
               ),
               const SizedBox(height: 12),
@@ -419,11 +401,8 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
               keyboardType: decimalKeyboard,
               decoration: InputDecoration(
                 labelText: _byStrip
-                    ? 'Selling Price per Box (ETB)'
-                    : 'Selling Price (ETB) *',
-                helperText: _byStrip
-                    ? 'Leave empty to use strip price × strips per box'
-                    : null,
+                    ? 'Sell Price/Box (ETB)'
+                    : 'Sell Price (ETB) *',
               ),
             ),
           ]),
@@ -437,7 +416,7 @@ class _MedicineFormScreenState extends ConsumerState<MedicineFormScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.save),
-            label: Text(_isEdit ? 'Save Changes' : 'Register Drug'),
+            label: const Text('Save'),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
             ),
