@@ -167,13 +167,18 @@ class AdminDashboardScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        '$currency${todayRevenue.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 34,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '$currency${todayRevenue.toStringAsFixed(2)}',
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 34,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.5,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -245,7 +250,7 @@ class AdminDashboardScreen extends ConsumerWidget {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          childAspectRatio: 1.45,
+          childAspectRatio: 1.05,
           children: [
             _StatCard(
               title: 'Sales',
@@ -309,9 +314,13 @@ class AdminDashboardScreen extends ConsumerWidget {
         const SizedBox(height: 20),
         Row(
           children: [
-            const Text(
-              'Low Stock',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            const Expanded(
+              child: Text(
+                'Low Stock',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
             ),
             const SizedBox(width: 8),
             if (lowStockMeds.isNotEmpty)
@@ -330,7 +339,6 @@ class AdminDashboardScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-            const Spacer(),
             TextButton(
               onPressed: () => onNavigateTab(1),
               child: const Text('See all'),
@@ -578,14 +586,17 @@ class _StatCard extends StatelessWidget {
                   ),
                 ],
               ),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.w900,
-                  color: color,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 23,
+                    fontWeight: FontWeight.w900,
+                    color: color,
+                  ),
                 ),
               ),
               Text(

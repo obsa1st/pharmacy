@@ -399,18 +399,25 @@ class _MoneyDashboardTab extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
-              Text(
-                '$currency${value.toStringAsFixed(2)}',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: color,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '$currency${value.toStringAsFixed(2)}',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
                 ),
               ),
             ],
@@ -428,7 +435,7 @@ class _MoneyDashboardTab extends ConsumerWidget {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 4,
           crossAxisSpacing: 4,
-          childAspectRatio: 1.45,
+          childAspectRatio: 1.05,
           children: [
             moneyCard('Income (Sales)', income, Colors.teal, Icons.trending_up),
             moneyCard(
