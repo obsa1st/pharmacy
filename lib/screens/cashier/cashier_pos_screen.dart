@@ -523,17 +523,6 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                                     tablets,
                                     money,
                                   );
-                                  if (med.requiresPrescription) {
-                                    // Rx details are collected at checkout.
-                                    _addLinesToCart(lines);
-                                    Navigator.pop(ctx);
-                                    await _openCheckoutSheet(
-                                      context,
-                                      currency,
-                                      taxRate,
-                                    );
-                                    return;
-                                  }
                                   setModalState(() => selling = true);
                                   await _completeDirectSale(
                                     lines,
@@ -610,17 +599,10 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
     final user = ref.read(currentUserProvider).valueOrNull;
     if (user == null) return;
 
-    final requiresRx = _cart.values.any((l) => l.medicine.requiresPrescription);
     String paymentMethod = AppConstants.paymentCash;
     final tenderedCtrl = TextEditingController();
     final mmProviderCtrl = TextEditingController(text: 'telebirr');
     final mmRefCtrl = TextEditingController();
-
-    final patientNameCtrl = TextEditingController();
-    final patientPhoneCtrl = TextEditingController();
-    final doctorCtrl = TextEditingController();
-    final rxNumCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
 
     await showModalBottomSheet(
       context: context,
@@ -692,56 +674,6 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    requiresRx
-                        ? 'Prescription & Patient Details (Required for Rx)'
-                        : 'Patient / Prescription Details (Optional)',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: patientNameCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Patient Name',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: patientPhoneCtrl,
-                          keyboardType: TextInputType.phone,
-                          decoration: const InputDecoration(labelText: 'Phone'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: doctorCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Doctor Name',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: rxNumCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Rx Number',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
                   const Text(
                     'Payment Method',
                     style: TextStyle(fontWeight: FontWeight.w600),
@@ -808,18 +740,6 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () async {
-                      if (requiresRx &&
-                          (patientNameCtrl.text.trim().isEmpty ||
-                              rxNumCtrl.text.trim().isEmpty)) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Patient Name and Rx Number are required for prescription medicines.',
-                            ),
-                          ),
-                        );
-                        return;
-                      }
                       if (paymentMethod == AppConstants.paymentMobileMoney &&
                           mmRefCtrl.text.trim().isEmpty) {
                         ScaffoldMessenger.of(ctx).showSnackBar(
@@ -835,14 +755,6 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                       final saleId = const Uuid().v4();
                       final receiptNo =
                           'RCP-${DateFormat('yyMMdd-HHmmss').format(DateTime.now())}';
-                      final rxDetails = PrescriptionDetails(
-                        patientName: patientNameCtrl.text.trim(),
-                        patientPhone: patientPhoneCtrl.text.trim(),
-                        doctorName: doctorCtrl.text.trim(),
-                        prescriptionNumber: rxNumCtrl.text.trim(),
-                        notes: notesCtrl.text.trim(),
-                      );
-
                       final sale = Sale(
                         id: saleId,
                         receiptNumber: receiptNo,
@@ -868,7 +780,6 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                             paymentMethod == AppConstants.paymentMobileMoney
                             ? mmRefCtrl.text.trim()
                             : '',
-                        prescription: rxDetails.hasAnyInfo ? rxDetails : null,
                         createdAt: DateTime.now(),
                         syncStatus: SyncStatus.pending,
                       );
