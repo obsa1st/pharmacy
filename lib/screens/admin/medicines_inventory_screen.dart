@@ -63,6 +63,16 @@ class _MedicinesInventoryScreenState
                   return const Center(child: Text('No medicines found.'));
                 }
 
+                // Group batches by medicine once, instead of scanning every
+                // batch again for each medicine row.
+                final batchesByMed = <String, List<MedicineBatch>>{};
+                for (final b in batches) {
+                  batchesByMed.putIfAbsent(b.medicineId, () => []).add(b);
+                }
+                for (final list in batchesByMed.values) {
+                  list.sort((a, b) => a.expiryDate.compareTo(b.expiryDate));
+                }
+
                 return ListView.builder(
                   padding: const EdgeInsets.only(
                     bottom: 84,
@@ -73,10 +83,7 @@ class _MedicinesInventoryScreenState
                   itemBuilder: (context, index) {
                     final med = filtered[index];
                     final medBatches =
-                        batches.where((b) => b.medicineId == med.id).toList()
-                          ..sort(
-                            (a, b) => a.expiryDate.compareTo(b.expiryDate),
-                          );
+                        batchesByMed[med.id] ?? const <MedicineBatch>[];
                     final activeQty = medBatches
                         .where((b) => !b.isExpired)
                         .fold<int>(0, (s, b) => s + b.quantity);

@@ -18,15 +18,27 @@ class CashierShell extends ConsumerStatefulWidget {
 class _CashierShellState extends ConsumerState<CashierShell> {
   int _tabIndex = 0;
 
+  // Tabs are built on first visit and kept alive after that, so switching
+  // back is instant while startup still only loads the Sell tab. This
+  // also keeps the POS cart/search when checking Stock mid-sale.
+  final Map<int, Widget> _builtTabs = {};
+
+  Widget _tab(int index) {
+    return _builtTabs.putIfAbsent(index, () {
+      switch (index) {
+        case 1:
+          return const CashierStockScreen();
+        case 2:
+          return const CashierSalesScreen();
+        default:
+          return const CashierPosScreen();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider).valueOrNull;
-
-    final screens = const [
-      CashierPosScreen(),
-      CashierStockScreen(),
-      CashierSalesScreen(),
-    ];
 
     return Scaffold(
       appBar: PharmacyAppBar(
@@ -41,7 +53,18 @@ class _CashierShellState extends ConsumerState<CashierShell> {
       body: Column(
         children: [
           const SyncStatusBanner(),
-          Expanded(child: screens[_tabIndex]),
+          Expanded(
+            child: IndexedStack(
+              index: _tabIndex,
+              children: [
+                for (var i = 0; i < 3; i++)
+                  if (_builtTabs.containsKey(i) || i == _tabIndex)
+                    _tab(i)
+                  else
+                    const SizedBox.shrink(),
+              ],
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: PharmacyBottomNavBar(

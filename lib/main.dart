@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -30,12 +32,13 @@ Future<void> main() async {
   );
 
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-  // Notifications must never block the POS from starting.
-  try {
-    await NotificationService.instance.init();
-  } catch (_) {
-    // FCM/local notifications unavailable; the app still works offline.
-  }
+  // Notifications must never block the POS from starting: initialise in
+  // the background so the first frame is not waiting on FCM/permission.
+  unawaited(
+    NotificationService.instance.init().catchError((_) {
+      // FCM/local notifications unavailable; the app still works offline.
+    }),
+  );
 
   runApp(const ProviderScope(child: PharmacyApp()));
 }

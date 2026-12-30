@@ -429,7 +429,13 @@ class FirestoreService {
     }
     return _withCosts<Sale>(
       publicStream,
-      _db.collection(AppConstants.saleCostsCol).snapshots(),
+      // Same window as the sales query; streaming every sale cost ever
+      // recorded gets slower with every sale.
+      _db
+          .collection(AppConstants.saleCostsCol)
+          .orderBy('createdAt', descending: true)
+          .limit(limit)
+          .snapshots(),
       (doc, costData) {
         final data = {...doc.data()};
         final costItems = (costData?['items'] as List<dynamic>? ?? [])
@@ -490,7 +496,14 @@ class FirestoreService {
       String costsCol,
       String idField,
     ) async {
-      final snap = await _db.collection(publicCol).get();
+      // Only documents still carrying a legacy buying price. After the
+      // first cleanup this returns nothing, so opening the app as Admin
+      // no longer re-reads every medicine/batch document.
+      final snap = await _db
+          .collection(publicCol)
+          .where('costPrice', isGreaterThanOrEqualTo: 0)
+          .get();
+      if (snap.docs.isEmpty) return;
       final existingCosts = await _db.collection(costsCol).get();
       final haveCost = existingCosts.docs.map((d) => d.id).toSet();
       var batchWrite = _db.batch();
@@ -536,7 +549,16 @@ class FirestoreService {
 
     // Sales: strip legacy item costs into sale_costs, and backfill
     // sale_costs for sales that have none (fallback sync without the
-    // Cloud Function) from the batch buying price.
+    // Cloud Function) from the batch buying price. Two cheap count
+    // queries first: when every sale already has a cost record there
+    // is nothing to do, so skip reading every sale on each Admin open.
+    final counts = await Future.wait([
+      _db.collection(AppConstants.salesCol).count().get(),
+      _db.collection(AppConstants.saleCostsCol).count().get(),
+    ]);
+    if ((counts[1].count ?? 0) >= (counts[0].count ?? 0)) {
+      return cleaned;
+    }
     final batchCostsSnap = await _db
         .collection(AppConstants.batchCostsCol)
         .get();

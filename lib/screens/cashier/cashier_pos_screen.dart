@@ -89,22 +89,25 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                 return const Center(child: Text('No medicines found.'));
               }
 
+              // Group batches by medicine once, instead of scanning every
+              // batch again for each medicine row.
+              final batchesByMed = <String, List<MedicineBatch>>{};
+              for (final b in batches) {
+                batchesByMed.putIfAbsent(b.medicineId, () => []).add(b);
+              }
+              for (final list in batchesByMed.values) {
+                list.sort((a, b) => a.expiryDate.compareTo(b.expiryDate));
+              }
+
               return ListView.builder(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 itemCount: filtered.length,
                 itemBuilder: (context, i) {
                   final med = filtered[i];
-                  // FEFO: earliest non-expired batches with stock > 0
-                  final validBatches =
-                      batches
-                          .where(
-                            (b) =>
-                                b.medicineId == med.id &&
-                                !b.isExpired &&
-                                b.quantity > 0,
-                          )
-                          .toList()
-                        ..sort((a, b) => a.expiryDate.compareTo(b.expiryDate));
+                  // FEFO: batches are pre-sorted by expiry above.
+                  final validBatches = (batchesByMed[med.id] ?? const [])
+                      .where((b) => !b.isExpired && b.quantity > 0)
+                      .toList();
 
                   final totalStock = validBatches.fold<int>(
                     0,

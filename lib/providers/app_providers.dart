@@ -59,18 +59,24 @@ final appSettingsProvider = StreamProvider<AppSettings>((ref) {
 // Buying prices are merged in only for Admin. Cashiers get the same
 // medicines/batches/sales with costPrice 0, and Firestore rules block
 // them from the admin-only cost collections entirely.
+// select() on the role only: watching the whole profile would tear down
+// and resubscribe these Firestore listeners on every profile emission.
+final _isAdminProvider = Provider<bool>((ref) {
+  return ref.watch(
+    currentUserProvider.select((u) => u.valueOrNull?.isAdmin ?? false),
+  );
+});
+
 final medicinesProvider = StreamProvider<List<Medicine>>((ref) {
-  final user = ref.watch(currentUserProvider).valueOrNull;
   return ref
       .watch(firestoreServiceProvider)
-      .watchMedicines(includeCosts: user?.isAdmin ?? false);
+      .watchMedicines(includeCosts: ref.watch(_isAdminProvider));
 });
 
 final batchesProvider = StreamProvider<List<MedicineBatch>>((ref) {
-  final user = ref.watch(currentUserProvider).valueOrNull;
   return ref
       .watch(firestoreServiceProvider)
-      .watchAllBatches(includeCosts: user?.isAdmin ?? false);
+      .watchAllBatches(includeCosts: ref.watch(_isAdminProvider));
 });
 
 /// Combines Firestore batches with local offline SQLite reservations so
@@ -79,8 +85,9 @@ final effectiveBatchesProvider = FutureProvider<List<MedicineBatch>>((
   ref,
 ) async {
   final batches = ref.watch(batchesProvider).valueOrNull ?? [];
-  // Recompute whenever sync state changes (e.g. a sale is queued or synced)
-  ref.watch(syncServiceProvider);
+  // Recompute only when the queued-sale count changes, not on every
+  // sync notification (online/offline toggles, syncing flag, ...).
+  ref.watch(syncServiceProvider.select((s) => s.state.pendingCount));
   final reserved = await LocalDbService.instance.getReservedQuantitiesByBatch();
 
   return batches.map((b) {
@@ -104,10 +111,9 @@ final expensesProvider = StreamProvider<List<Expense>>((ref) {
 });
 
 final allSalesProvider = StreamProvider<List<Sale>>((ref) {
-  final user = ref.watch(currentUserProvider).valueOrNull;
   return ref
       .watch(firestoreServiceProvider)
-      .watchAllSales(includeCosts: user?.isAdmin ?? false);
+      .watchAllSales(includeCosts: ref.watch(_isAdminProvider));
 });
 
 final cashierSyncedSalesProvider = StreamProvider.family<List<Sale>, String>((
@@ -125,7 +131,7 @@ final cashierAllSalesProvider = FutureProvider.family<List<Sale>, String>((
 ) async {
   final synced =
       ref.watch(cashierSyncedSalesProvider(cashierId)).valueOrNull ?? [];
-  ref.watch(syncServiceProvider);
+  ref.watch(syncServiceProvider.select((s) => s.state.pendingCount));
   final pending = await LocalDbService.instance.getPendingSales(
     cashierId: cashierId,
   );

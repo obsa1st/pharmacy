@@ -20,6 +20,30 @@ class AdminShell extends ConsumerStatefulWidget {
 class _AdminShellState extends ConsumerState<AdminShell> {
   int _tabIndex = 0;
 
+  // Tabs are built on first visit and kept alive after that, so switching
+  // back is instant (no stream resubscribe / list rebuild) while startup
+  // still only loads the Home tab.
+  final Map<int, Widget> _builtTabs = {};
+
+  Widget _tab(int index) {
+    return _builtTabs.putIfAbsent(index, () {
+      switch (index) {
+        case 1:
+          return const MedicinesInventoryScreen();
+        case 2:
+          return const SuppliersPoScreen();
+        case 3:
+          return const ReportsScreen();
+        case 4:
+          return const AdminMoreScreen();
+        default:
+          return AdminDashboardScreen(
+            onNavigateTab: (i) => setState(() => _tabIndex = i),
+          );
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -46,16 +70,6 @@ class _AdminShellState extends ConsumerState<AdminShell> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider).valueOrNull;
 
-    final screens = [
-      AdminDashboardScreen(
-        onNavigateTab: (index) => setState(() => _tabIndex = index),
-      ),
-      const MedicinesInventoryScreen(),
-      const SuppliersPoScreen(),
-      const ReportsScreen(),
-      const AdminMoreScreen(),
-    ];
-
     return Scaffold(
       appBar: PharmacyAppBar(
         title: _titles[_tabIndex],
@@ -65,7 +79,18 @@ class _AdminShellState extends ConsumerState<AdminShell> {
       body: Column(
         children: [
           const SyncStatusBanner(),
-          Expanded(child: screens[_tabIndex]),
+          Expanded(
+            child: IndexedStack(
+              index: _tabIndex,
+              children: [
+                for (var i = 0; i < _titles.length; i++)
+                  if (_builtTabs.containsKey(i) || i == _tabIndex)
+                    _tab(i)
+                  else
+                    const SizedBox.shrink(),
+              ],
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: PharmacyBottomNavBar(
