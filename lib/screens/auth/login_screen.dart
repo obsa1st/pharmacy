@@ -117,9 +117,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(color: Colors.red.shade200),
                               ),
-                              child: Text(
-                                _error!,
-                                style: TextStyle(color: Colors.red.shade800),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.error_outline,
+                                    color: Colors.red.shade800,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _error!,
+                                      style: TextStyle(
+                                        color: Colors.red.shade800,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -134,6 +149,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             validator: (v) => (v == null || !v.contains('@'))
                                 ? 'Enter a valid email'
                                 : null,
+                            onChanged: (_) {
+                              if (_error != null) {
+                                setState(() => _error = null);
+                              }
+                            },
                           ),
                           const SizedBox(height: 14),
                           TextFormField(
@@ -155,6 +175,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             validator: (v) => (v == null || v.length < 6)
                                 ? 'Password must be at least 6 characters'
                                 : null,
+                            onChanged: (_) {
+                              if (_error != null) {
+                                setState(() => _error = null);
+                              }
+                            },
                             onFieldSubmitted: (_) => _submit(),
                           ),
                           const SizedBox(height: 20),

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pharmacey_app/core/auth_error.dart';
 import 'package:pharmacey_app/core/sales_summary.dart';
 import 'package:pharmacey_app/models/batch.dart';
 import 'package:pharmacey_app/models/medicine.dart';
@@ -188,6 +189,21 @@ void main() {
       // No tablet price registered: strip price / tablets per strip.
       expect(med.effectiveSellingPricePerTablet, 3);
       expect(med.toMap()['boughtFrom'], 'Supplier A');
+    });
+  });
+
+  group('Login error message', () {
+    test('wrong email or password shows one clear message', () {
+      const expected = 'Invalid email or password. Please check and try again.';
+      expect(friendlyAuthError('invalid-credential'), expected);
+      expect(friendlyAuthError('wrong-password'), expected);
+      expect(friendlyAuthError('user-not-found'), expected);
+      expect(friendlyAuthError('invalid-email'), expected);
+      expect(
+        friendlyAuthError('network-request-failed'),
+        contains('No internet'),
+      );
+      expect(friendlyAuthError('too-many-requests'), contains('Too many'));
     });
   });
 

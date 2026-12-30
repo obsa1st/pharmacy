@@ -3,6 +3,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import '../core/auth_error.dart';
 import '../core/constants/app_constants.dart';
 import '../firebase_options.dart';
 import '../models/app_user.dart';
@@ -35,10 +36,17 @@ class AuthService {
     String phone = '',
     required String password,
   }) async {
-    final cred = await _auth.signInWithEmailAndPassword(
-      email: email.trim(),
-      password: password,
-    );
+    final UserCredential cred;
+    try {
+      cred = await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+    } on FirebaseAuthException catch (e) {
+      // Never show the raw Firebase error; wrong email/password gets
+      // one short, clear message.
+      throw Exception(friendlyAuthError(e.code));
+    }
     final uid = cred.user!.uid;
     final profile = await getUserProfile(uid);
     if (profile == null) {
