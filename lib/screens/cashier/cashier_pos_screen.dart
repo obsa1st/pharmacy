@@ -524,13 +524,25 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                                     money,
                                   );
                                   setModalState(() => selling = true);
-                                  await _completeDirectSale(
+                                  final savedSale = await _completeDirectSale(
                                     lines,
                                     money,
                                     tax,
                                     total,
                                   );
+                                  // Close the amount sheet first, then
+                                  // open the receipt; popping after the
+                                  // push would close the receipt instead.
                                   if (ctx.mounted) Navigator.pop(ctx);
+                                  if (savedSale != null && mounted) {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            ReceiptScreen(sale: savedSale),
+                                      ),
+                                    );
+                                  }
                                 }
                               : null,
                           child: selling
@@ -558,15 +570,18 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
     tabletsCtrl.dispose();
   }
 
-  /// Finish a sale for just these lines, cash, and show the receipt.
-  Future<void> _completeDirectSale(
+  /// Finish a sale for just these lines, cash. Returns the saved sale
+  /// so the caller can close its sheet before opening the receipt.
+  Future<Sale?> _completeDirectSale(
     List<_CartLine> lines,
     double subtotal,
     double tax,
     double total,
   ) async {
-    final user = ref.read(currentUserProvider).valueOrNull;
-    if (user == null) return;
+    // Wait for the profile instead of silently doing nothing when it
+    // has not loaded yet.
+    final user = await ref.read(currentUserProvider.future);
+    if (user == null) return null;
     final sale = Sale(
       id: const Uuid().v4(),
       receiptNumber:
@@ -583,12 +598,7 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
       createdAt: DateTime.now(),
       syncStatus: SyncStatus.pending,
     );
-    final savedSale = await ref.read(syncServiceProvider).submitSale(sale);
-    if (!mounted) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => ReceiptScreen(sale: savedSale)),
-    );
+    return ref.read(syncServiceProvider).submitSale(sale);
   }
 
   Future<void> _openCheckoutSheet(
@@ -596,8 +606,10 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
     String currency,
     double taxRate,
   ) async {
-    final user = ref.read(currentUserProvider).valueOrNull;
-    if (user == null) return;
+    // Wait for the profile instead of silently doing nothing when it
+    // has not loaded yet.
+    final user = await ref.read(currentUserProvider.future);
+    if (user == null || !context.mounted) return;
 
     String paymentMethod = AppConstants.paymentCash;
     final tenderedCtrl = TextEditingController();
