@@ -148,10 +148,39 @@ export const processSale = onCall(async (request) => {
   const saleRef = db.collection('sales').doc(saleId);
   const lowStockMedicineIds = new Set<string>();
 
+  const saleCostRef = db.collection('sale_costs').doc(saleId);
+
   const result = await db.runTransaction(async (txn) => {
     const existingSale = await txn.get(saleRef);
     if (existingSale.exists) {
-      // Idempotency: already processed in an earlier sync attempt
+      // Idempotency: already processed in an earlier sync attempt.
+      // Still clean up a legacy sale whose items carry buying prices
+      // cashiers could read: move them to admin-only sale_costs.
+      const existingCost = await txn.get(saleCostRef);
+      const existingItems = (existingSale.data()?.items || []) as any[];
+      if (existingItems.some((i) => 'costPrice' in i)) {
+        if (!existingCost.exists) {
+          txn.set(saleCostRef, {
+            saleId,
+            cashierId: existingSale.data()?.cashierId || sale.cashierId,
+            items: existingItems.map((i) => ({
+              medicineId: i.medicineId,
+              batchId: i.batchId,
+              quantity: i.quantity,
+              costPrice: Number(i.costPrice || 0),
+            })),
+            totalCost: existingItems.reduce(
+              (sum, i) => sum + Number(i.costPrice || 0) * Number(i.quantity || 0),
+              0,
+            ),
+            createdAt: existingSale.data()?.createdAt ||
+              admin.firestore.FieldValue.serverTimestamp(),
+          });
+        }
+        txn.update(saleRef, {
+          items: existingItems.map(({ costPrice, ...rest }) => rest),
+        });
+      }
       return { alreadySynced: true, stockDiscrepancy: false };
     }
 
@@ -178,15 +207,31 @@ export const processSale = onCall(async (request) => {
 
     // Firestore transactions require all reads before any writes.
     const batchSnapshots = new Map<string, admin.firestore.DocumentSnapshot>();
+    const batchCostSnapshots = new Map<string, admin.firestore.DocumentSnapshot>();
     for (const batchId of qtyByBatch.keys()) {
       batchSnapshots.set(
         batchId,
         await txn.get(db.collection('batches').doc(batchId)),
       );
+      // Buying prices are admin-only; the server reads them here so the
+      // cashier's device never has to know (or send) what stock cost.
+      batchCostSnapshots.set(
+        batchId,
+        await txn.get(db.collection('batch_costs').doc(batchId)),
+      );
     }
 
+    const costByBatch = new Map<string, number>();
     for (const [batchId, qtySold] of qtyByBatch) {
       const bSnap = batchSnapshots.get(batchId);
+      const costSnap = batchCostSnapshots.get(batchId);
+      const legacyCost = Number(bSnap?.data()?.costPrice || 0);
+      costByBatch.set(
+        batchId,
+        costSnap?.exists
+          ? Number(costSnap.data()?.costPrice || 0)
+          : legacyCost,
+      );
 
       if (bSnap && bSnap.exists) {
         const currentQty = Number(bSnap.data()?.quantity || 0);
@@ -194,21 +239,59 @@ export const processSale = onCall(async (request) => {
         if (newQty < 0) {
           stockDiscrepancy = true;
         }
-        txn.update(bSnap.ref, {
+        const batchUpdate: Record<string, any> = {
           quantity: Math.max(0, newQty),
-        });
+        };
+        // Clean a legacy buying price off the cashier-readable batch
+        // document, preserving it in admin-only batch_costs.
+        if ('costPrice' in (bSnap.data() || {})) {
+          batchUpdate.costPrice = admin.firestore.FieldValue.delete();
+          if (!costSnap?.exists) {
+            txn.set(db.collection('batch_costs').doc(batchId), {
+              batchId,
+              medicineId: bSnap.data()?.medicineId,
+              costPrice: legacyCost,
+              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            });
+          }
+        }
+        txn.update(bSnap.ref, batchUpdate);
       } else {
         stockDiscrepancy = true;
       }
     }
 
+    // The sale document itself carries no buying prices (cashiers can
+    // read their own sales); costs go to admin-only sale_costs.
+    const cleanItems = (sale.items as any[]).map(
+      ({ costPrice, ...rest }) => rest,
+    );
     txn.set(saleRef, {
       ...sale,
+      items: cleanItems,
       createdAt: sale.createdAt
         ? admin.firestore.Timestamp.fromDate(new Date(sale.createdAt))
         : admin.firestore.FieldValue.serverTimestamp(),
       syncStatus: 'synced',
       stockDiscrepancy,
+    });
+    txn.set(saleCostRef, {
+      saleId,
+      cashierId: sale.cashierId,
+      items: (sale.items as any[]).map((i) => ({
+        medicineId: i.medicineId,
+        batchId: i.batchId,
+        quantity: i.quantity,
+        costPrice: costByBatch.get(i.batchId) || 0,
+      })),
+      totalCost: (sale.items as any[]).reduce(
+        (sum, i) =>
+          sum + (costByBatch.get(i.batchId) || 0) * Number(i.quantity || 0),
+        0,
+      ),
+      createdAt: sale.createdAt
+        ? admin.firestore.Timestamp.fromDate(new Date(sale.createdAt))
+        : admin.firestore.FieldValue.serverTimestamp(),
     });
 
     const auditRef = db.collection('audit_logs').doc();

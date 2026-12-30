@@ -66,13 +66,16 @@ class MedicineBatch {
     );
   }
 
+  /// Public batch document. [costPrice] is deliberately NOT included:
+  /// cashiers can read this collection, so the buying price is stored
+  /// separately in the admin-only `batch_costs` collection and merged
+  /// back in by FirestoreService for admins only.
   Map<String, dynamic> toMap() {
     return {
       'medicineId': medicineId,
       'batchNumber': batchNumber,
       'quantity': quantity,
       'expiryDate': Timestamp.fromDate(expiryDate),
-      'costPrice': costPrice,
       'supplierId': supplierId,
       'boughtFrom': boughtFrom,
       'receivedAt': Timestamp.fromDate(receivedAt),
@@ -86,7 +89,6 @@ class MedicineBatch {
       'batchNumber': batchNumber,
       'quantity': quantity,
       'expiryDate': expiryDate.toIso8601String(),
-      'costPrice': costPrice,
       'supplierId': supplierId,
       'boughtFrom': boughtFrom,
       'receivedAt': receivedAt.toIso8601String(),

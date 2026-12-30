@@ -20,6 +20,20 @@ class AdminShell extends ConsumerStatefulWidget {
 class _AdminShellState extends ConsumerState<AdminShell> {
   int _tabIndex = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    // One-time cleanup (safe to repeat): move any buying prices still in
+    // cashier-readable documents into the admin-only cost collections.
+    // Failures (e.g. new Firestore rules not deployed yet) are ignored
+    // and retried next time Admin opens the app.
+    Future.microtask(() async {
+      try {
+        await ref.read(firestoreServiceProvider).migrateLegacyCosts();
+      } catch (_) {}
+    });
+  }
+
   static const _titles = [
     'Admin Dashboard',
     'Medicines & Batches',

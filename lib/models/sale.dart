@@ -38,6 +38,10 @@ class SaleItem {
     );
   }
 
+  /// Sale item as stored in the `sales` collection, which cashiers can
+  /// read for their own sales. [costPrice] is deliberately NOT included:
+  /// the buying price is recorded server-side in the admin-only
+  /// `sale_costs` collection and merged back in for admins only.
   Map<String, dynamic> toMap() {
     return {
       'medicineId': medicineId,
@@ -47,7 +51,6 @@ class SaleItem {
       'quantity': quantity,
       'soldByStrip': soldByStrip,
       'unitPrice': unitPrice,
-      'costPrice': costPrice,
     };
   }
 }

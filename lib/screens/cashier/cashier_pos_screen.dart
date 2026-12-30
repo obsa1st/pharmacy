@@ -506,7 +506,10 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                                 quantity: l.quantity,
                                 soldByStrip: l.medicine.soldByStrip,
                                 unitPrice: l.medicine.effectiveSellingPrice,
-                                costPrice: l.batch.costPrice,
+                                // Cashiers never see buying prices; the
+                                // server records cost in admin-only
+                                // sale_costs when the sale syncs.
+                                costPrice: 0,
                               ),
                             )
                             .toList(),

@@ -56,12 +56,21 @@ final appSettingsProvider = StreamProvider<AppSettings>((ref) {
   return ref.watch(firestoreServiceProvider).watchSettings();
 });
 
+// Buying prices are merged in only for Admin. Cashiers get the same
+// medicines/batches/sales with costPrice 0, and Firestore rules block
+// them from the admin-only cost collections entirely.
 final medicinesProvider = StreamProvider<List<Medicine>>((ref) {
-  return ref.watch(firestoreServiceProvider).watchMedicines();
+  final user = ref.watch(currentUserProvider).valueOrNull;
+  return ref
+      .watch(firestoreServiceProvider)
+      .watchMedicines(includeCosts: user?.isAdmin ?? false);
 });
 
 final batchesProvider = StreamProvider<List<MedicineBatch>>((ref) {
-  return ref.watch(firestoreServiceProvider).watchAllBatches();
+  final user = ref.watch(currentUserProvider).valueOrNull;
+  return ref
+      .watch(firestoreServiceProvider)
+      .watchAllBatches(includeCosts: user?.isAdmin ?? false);
 });
 
 /// Combines Firestore batches with local offline SQLite reservations so
@@ -95,7 +104,10 @@ final expensesProvider = StreamProvider<List<Expense>>((ref) {
 });
 
 final allSalesProvider = StreamProvider<List<Sale>>((ref) {
-  return ref.watch(firestoreServiceProvider).watchAllSales();
+  final user = ref.watch(currentUserProvider).valueOrNull;
+  return ref
+      .watch(firestoreServiceProvider)
+      .watchAllSales(includeCosts: user?.isAdmin ?? false);
 });
 
 final cashierSyncedSalesProvider = StreamProvider.family<List<Sale>, String>((

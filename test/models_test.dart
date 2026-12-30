@@ -190,4 +190,65 @@ void main() {
       expect(med.toMap()['boughtFrom'], 'Supplier A');
     });
   });
+
+  group('Buying prices stay out of cashier-readable documents', () {
+    test('medicine, batch and sale item maps carry no costPrice', () {
+      final med = Medicine(
+        id: 'm1',
+        name: 'Amoxicillin',
+        genericName: '',
+        category: 'Antibiotic',
+        unit: 'Box',
+        barcode: '',
+        sellingPrice: 300,
+        costPrice: 200,
+        lowStockThreshold: 10,
+        requiresPrescription: false,
+        updatedAt: DateTime(2026, 12, 30),
+      );
+      expect(med.toMap().containsKey('costPrice'), isFalse);
+      expect(med.toJsonMap().containsKey('costPrice'), isFalse);
+
+      final batch = MedicineBatch(
+        id: 'b1',
+        medicineId: 'm1',
+        batchNumber: 'B1',
+        quantity: 100,
+        expiryDate: DateTime(2027),
+        costPrice: 20,
+        supplierId: 's1',
+        receivedAt: DateTime(2026, 12, 30),
+      );
+      expect(batch.toMap().containsKey('costPrice'), isFalse);
+      expect(batch.toJsonMap().containsKey('costPrice'), isFalse);
+
+      const item = SaleItem(
+        medicineId: 'm1',
+        medicineName: 'Amoxicillin',
+        batchId: 'b1',
+        batchNumber: 'B1',
+        quantity: 2,
+        unitPrice: 30,
+        costPrice: 20,
+      );
+      expect(item.toMap().containsKey('costPrice'), isFalse);
+    });
+
+    test('legacy costPrice still parses for Admin migration', () {
+      final med = Medicine.fromMap({
+        'name': 'Amoxicillin',
+        'sellingPrice': 300,
+        'costPrice': 200,
+      }, 'm1');
+      expect(med.costPrice, 200);
+      final item = SaleItem.fromMap({
+        'medicineId': 'm1',
+        'batchId': 'b1',
+        'quantity': 2,
+        'unitPrice': 30,
+        'costPrice': 20,
+      });
+      expect(item.costPrice, 20);
+    });
+  });
 }

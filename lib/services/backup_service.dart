@@ -21,6 +21,11 @@ class BackupService {
     AppConstants.purchaseOrdersCol,
     AppConstants.salesCol,
     AppConstants.settingsCol,
+    AppConstants.expensesCol,
+    // Admin-only buying prices, so a restore keeps profit history.
+    AppConstants.medicineCostsCol,
+    AppConstants.batchCostsCol,
+    AppConstants.saleCostsCol,
   ];
 
   /// Exports all pharmacy collections to a timestamped JSON file and opens
@@ -84,6 +89,19 @@ class BackupService {
     WriteBatch batch = _db.batch();
     int opCount = 0;
 
+    Future<void> queueSet(
+      DocumentReference<Map<String, dynamic>> ref,
+      Map<String, dynamic> data,
+    ) async {
+      batch.set(ref, data, SetOptions(merge: true));
+      opCount++;
+      if (opCount >= 400) {
+        await batch.commit();
+        batch = _db.batch();
+        opCount = 0;
+      }
+    }
+
     for (final colName in _collections) {
       final docsMap = collections[colName] as Map<String, dynamic>?;
       if (docsMap == null) continue;
@@ -91,15 +109,55 @@ class BackupService {
       for (final entry in docsMap.entries) {
         final ref = _db.collection(colName).doc(entry.key);
         final data = _decodeFirestoreMap(entry.value as Map<String, dynamic>);
-        batch.set(ref, data, SetOptions(merge: true));
-        opCount++;
-        restoredDocs++;
 
-        if (opCount >= 400) {
-          await batch.commit();
-          batch = _db.batch();
-          opCount = 0;
+        // Old backups stored buying prices inside cashier-readable
+        // documents. Move them to the admin-only cost collections
+        // instead of restoring them where cashiers could read them.
+        if ((colName == AppConstants.medicinesCol ||
+                colName == AppConstants.batchesCol) &&
+            data.containsKey('costPrice')) {
+          final cost = (data.remove('costPrice') as num?)?.toDouble() ?? 0.0;
+          final costsCol = colName == AppConstants.medicinesCol
+              ? AppConstants.medicineCostsCol
+              : AppConstants.batchCostsCol;
+          await queueSet(_db.collection(costsCol).doc(entry.key), {
+            'costPrice': cost,
+            if (data['medicineId'] != null) 'medicineId': data['medicineId'],
+            'updatedAt': Timestamp.now(),
+          });
         }
+        if (colName == AppConstants.salesCol && data['items'] is List) {
+          final items = (data['items'] as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+          if (items.any((i) => i.containsKey('costPrice'))) {
+            await queueSet(
+              _db.collection(AppConstants.saleCostsCol).doc(entry.key),
+              {
+                'saleId': entry.key,
+                'cashierId': data['cashierId'],
+                'items': items
+                    .map(
+                      (i) => {
+                        'medicineId': i['medicineId'],
+                        'batchId': i['batchId'],
+                        'quantity': i['quantity'],
+                        'costPrice':
+                            (i['costPrice'] as num?)?.toDouble() ?? 0.0,
+                      },
+                    )
+                    .toList(),
+                'createdAt': data['createdAt'] ?? Timestamp.now(),
+              },
+            );
+            data['items'] = items
+                .map((i) => {...i}..remove('costPrice'))
+                .toList();
+          }
+        }
+
+        await queueSet(ref, data);
+        restoredDocs++;
       }
     }
 

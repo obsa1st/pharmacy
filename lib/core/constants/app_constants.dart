@@ -10,6 +10,11 @@ class AppConstants {
   static const String purchaseOrdersCol = 'purchase_orders';
   static const String auditLogsCol = 'audit_logs';
   static const String expensesCol = 'expenses';
+  // Buying prices live in admin-only collections so cashiers, who can read
+  // medicines/batches/sales, can never read what the pharmacy paid.
+  static const String medicineCostsCol = 'medicine_costs';
+  static const String batchCostsCol = 'batch_costs';
+  static const String saleCostsCol = 'sale_costs';
   static const String settingsCol = 'app_settings';
   static const String settingsDocId = 'pharmacy_config';
 

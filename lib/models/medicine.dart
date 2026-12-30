@@ -82,6 +82,10 @@ class Medicine {
     );
   }
 
+  /// Public medicine document. [costPrice] is deliberately NOT included:
+  /// cashiers can read this collection, so the buying price is stored
+  /// separately in the admin-only `medicine_costs` collection and merged
+  /// back in by FirestoreService for admins only.
   Map<String, dynamic> toMap() {
     return {
       'name': name,
@@ -90,7 +94,6 @@ class Medicine {
       'unit': unit,
       'barcode': barcode,
       'sellingPrice': sellingPrice,
-      'costPrice': costPrice,
       'lowStockThreshold': lowStockThreshold,
       'requiresPrescription': requiresPrescription,
       'updatedAt': Timestamp.fromDate(updatedAt),
@@ -111,7 +114,6 @@ class Medicine {
       'unit': unit,
       'barcode': barcode,
       'sellingPrice': sellingPrice,
-      'costPrice': costPrice,
       'lowStockThreshold': lowStockThreshold,
       'requiresPrescription': requiresPrescription,
       'updatedAt': updatedAt.toIso8601String(),

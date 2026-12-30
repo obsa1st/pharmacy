@@ -34,24 +34,49 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Medicines & prices: Cashiers can read only; Admin can CRUD
+    // Medicines & selling prices: Cashiers can read only; Admin can CRUD.
+    // Buying prices must never be stored here (cashiers can read this
+    // collection); they live in admin-only medicine_costs.
     match /medicines/{medId} {
       allow read: if isActiveUser();
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && !('costPrice' in request.resource.data);
+      allow delete: if isAdmin();
     }
 
-    // Batches & stock: Cashiers can read only; Admin can CRUD
+    // Batches & stock: Cashiers can read only; Admin can CRUD.
+    // Buying prices live in admin-only batch_costs, never here.
     // Stock deductions from sales happen atomically in the `processSale` Cloud Function.
     match /batches/{batchId} {
       allow read: if isActiveUser();
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && !('costPrice' in request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Buying prices: Admin only. Cashiers cannot read what the pharmacy
+    // paid for a medicine, a batch, or a completed sale.
+    match /medicine_costs/{medId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /batch_costs/{batchId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /sale_costs/{saleId} {
+      allow read, write: if isAdmin();
     }
 
     // Sales: Admin reads all; Cashier reads/creates only their own sales
     match /sales/{saleId} {
       allow read: if isAdmin() || (isCashier() && resource.data.cashierId == request.auth.uid);
       allow create: if isAdmin() || (isCashier() && request.resource.data.cashierId == request.auth.uid);
-      allow update, delete: if false; // Sales are immutable
+      // Sales are immutable, except Admin may rewrite `items` once to
+      // strip legacy buying prices out of old sale documents.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items']);
+      allow delete: if false;
     }
 
     // Suppliers & Purchase Orders: Admin only
