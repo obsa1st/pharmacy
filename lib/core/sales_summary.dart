@@ -69,10 +69,10 @@ class DrugSalesSummary {
     required this.amount,
   });
 
-  String get unitLabel => soldByStrip ? 'strips' : 'units';
+  String get unitLabel => soldByStrip ? 'tablets' : 'units';
 }
 
-/// Adds up quantity (strips for by-strip medicines) and amount per drug,
+/// Adds up quantity (tablets for by-strip medicines) and amount per drug,
 /// most-sold first.
 List<DrugSalesSummary> summarizeDrugSales(List<Sale> sales) {
   final byKey = <String, DrugSalesSummary>{};

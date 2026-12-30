@@ -13,21 +13,42 @@ import 'receipt_screen.dart';
 class _CartLine {
   final Medicine medicine;
   final MedicineBatch batch;
-  final int quantity;
+
+  /// Whole strips + single tablets. For non-strip medicines [strips]
+  /// holds the plain unit quantity and [tablets] is 0.
+  final int strips;
+  final int tablets;
+
+  /// Exact money when this line is part of a multi-batch allocation.
+  final double amount;
 
   const _CartLine({
     required this.medicine,
     required this.batch,
-    required this.quantity,
+    required this.strips,
+    this.tablets = 0,
+    this.amount = 0,
   });
 
-  double get lineTotal => medicine.effectiveSellingPrice * quantity;
+  /// Total tablets for by-strip medicines, units otherwise.
+  int get quantity => medicine.soldByStrip && medicine.tabletsPerStrip > 0
+      ? strips * medicine.tabletsPerStrip + tablets
+      : strips;
 
-  _CartLine copyWith({int? quantity}) => _CartLine(
-    medicine: medicine,
-    batch: batch,
-    quantity: quantity ?? this.quantity,
-  );
+  double get lineTotal => amount > 0
+      ? amount
+      : medicine.soldByStrip
+      ? strips * medicine.effectiveSellingPrice +
+            tablets * medicine.effectiveSellingPricePerTablet
+      : strips * medicine.effectiveSellingPrice;
+
+  String get displayAmount {
+    if (!medicine.soldByStrip) return 'x$strips';
+    final s = strips > 0 ? '$strips strip${strips == 1 ? '' : 's'}' : '';
+    final tb = tablets > 0 ? '$tablets tablet${tablets == 1 ? '' : 's'}' : '';
+    if (s.isNotEmpty && tb.isNotEmpty) return '$s + $tb';
+    return s.isNotEmpty ? s : tb;
+  }
 }
 
 class CashierPosScreen extends ConsumerStatefulWidget {
@@ -50,10 +71,7 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
     final medsAsync = ref.watch(medicinesProvider);
     final batches = ref.watch(effectiveBatchesProvider).valueOrNull ?? [];
 
-    final cartTotalQty = _cart.values.fold<int>(
-      0,
-      (sum, l) => sum + l.quantity,
-    );
+    final cartTotalQty = _cart.length;
     final cartSubtotal = _cart.values.fold<double>(
       0.0,
       (sum, l) => sum + l.lineTotal,
@@ -106,13 +124,28 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                   final med = filtered[i];
                   // FEFO: batches are pre-sorted by expiry above.
                   final validBatches = (batchesByMed[med.id] ?? const [])
-                      .where((b) => !b.isExpired && b.quantity > 0)
+                      .where(
+                        (b) =>
+                            !b.isExpired &&
+                            (b.quantity > 0 || b.openTablets > 0),
+                      )
                       .toList();
 
                   final totalStock = validBatches.fold<int>(
                     0,
                     (s, b) => s + b.quantity,
                   );
+                  final totalTablets = med.tabletsPerStrip > 0
+                      ? validBatches.fold<int>(
+                          0,
+                          (s, b) => s + b.totalTablets(med.tabletsPerStrip),
+                        )
+                      : 0;
+                  final stockText = med.soldByStrip && med.tabletsPerStrip > 0
+                      ? 'Stock: ${totalTablets ~/ med.tabletsPerStrip} strips'
+                            '${totalTablets % med.tabletsPerStrip > 0 ? ' + ${totalTablets % med.tabletsPerStrip} tablets' : ''}'
+                            ' ($totalTablets tablets)'
+                      : 'Stock: $totalStock ${med.effectiveUnit}${med.soldByStrip ? 's' : ''}';
 
                   return Card(
                     child: ListTile(
@@ -148,13 +181,20 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                         ],
                       ),
                       subtitle: Text(
-                        '${med.genericName} • $currency${med.effectiveSellingPrice.toStringAsFixed(2)} / ${med.effectiveUnit}\nStock: $totalStock ${med.effectiveUnit}${med.soldByStrip ? 's' : ''}',
+                        '${med.genericName} • $currency${med.effectiveSellingPrice.toStringAsFixed(2)} / ${med.effectiveUnit}'
+                        '${med.soldByStrip && med.effectiveSellingPricePerTablet > 0 ? ' • $currency${med.effectiveSellingPricePerTablet.toStringAsFixed(2)} / Tablet' : ''}'
+                        '\n$stockText',
                       ),
                       isThreeLine: true,
                       trailing: ElevatedButton(
                         onPressed: validBatches.isEmpty
                             ? null
-                            : () => _addToCart(med, validBatches.first),
+                            : () => _openAmountSheet(
+                                med,
+                                validBatches,
+                                currency,
+                                taxRate,
+                              ),
                         child: Text(validBatches.isEmpty ? 'Out' : 'Add'),
                       ),
                     ),
@@ -211,27 +251,355 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
     );
   }
 
-  void _addToCart(Medicine med, MedicineBatch batch) {
-    final existing = _cart[batch.id];
-    final currentQty = existing?.quantity ?? 0;
-    if (currentQty >= batch.quantity) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Maximum available stock (${batch.quantity}) reached for batch ${batch.batchNumber}.',
-          ),
+  /// Tablets (by-strip) or units still available in [batch] after what
+  /// is already in the cart.
+  int _availableInBatch(Medicine med, MedicineBatch batch) {
+    final inCart = _cart[batch.id]?.quantity ?? 0;
+    if (med.soldByStrip && med.tabletsPerStrip > 0) {
+      return batch.totalTablets(med.tabletsPerStrip) - inCart;
+    }
+    return batch.quantity - inCart;
+  }
+
+  /// Splits the entered amount across batches, earliest expiry first.
+  List<_CartLine> _allocate(
+    Medicine med,
+    List<MedicineBatch> batches,
+    int strips,
+    int tablets,
+    double money,
+  ) {
+    final byTablet = med.soldByStrip && med.tabletsPerStrip > 0;
+    var remaining = byTablet ? strips * med.tabletsPerStrip + tablets : strips;
+    final total = remaining;
+    final lines = <_CartLine>[];
+    var allocatedMoney = 0.0;
+    for (final batch in batches) {
+      if (remaining <= 0) break;
+      final available = _availableInBatch(med, batch);
+      if (available <= 0) continue;
+      final take = remaining < available ? remaining : available;
+      final isLast = take == remaining;
+      final lineMoney = isLast ? money - allocatedMoney : money * take / total;
+      allocatedMoney += lineMoney;
+      lines.add(
+        _CartLine(
+          medicine: med,
+          batch: batch,
+          strips: byTablet ? take ~/ med.tabletsPerStrip : take,
+          tablets: byTablet ? take % med.tabletsPerStrip : 0,
+          amount: lineMoney,
         ),
       );
-      return;
+      remaining -= take;
     }
+    return lines;
+  }
 
+  void _addLinesToCart(List<_CartLine> lines) {
     setState(() {
-      _cart[batch.id] = _CartLine(
-        medicine: med,
-        batch: batch,
-        quantity: currentQty + 1,
-      );
+      for (final line in lines) {
+        final existing = _cart[line.batch.id];
+        _cart[line.batch.id] = existing == null
+            ? line
+            : _CartLine(
+                medicine: line.medicine,
+                batch: line.batch,
+                strips: existing.strips + line.strips,
+                tablets: existing.tablets + line.tablets,
+                amount: existing.lineTotal + line.lineTotal,
+              );
+      }
     });
+  }
+
+  SaleItem _saleItem(_CartLine l) {
+    return SaleItem(
+      medicineId: l.medicine.id,
+      medicineName: l.medicine.name,
+      batchId: l.batch.id,
+      batchNumber: l.batch.batchNumber,
+      quantity: l.quantity,
+      soldByStrip: l.medicine.soldByStrip,
+      unitPrice: l.quantity > 0
+          ? l.lineTotal / l.quantity
+          : l.medicine.effectiveSellingPrice,
+      // Cashiers never see buying prices; cost is recorded admin-only.
+      costPrice: 0,
+      strips: l.strips,
+      tablets: l.tablets,
+      tabletsPerStrip: l.medicine.tabletsPerStrip,
+      amount: l.lineTotal,
+    );
+  }
+
+  /// Add button: ask amount by strip and tablet, show the money, then
+  /// Add to Cart or Complete Sell straight away.
+  Future<void> _openAmountSheet(
+    Medicine med,
+    List<MedicineBatch> batches,
+    String currency,
+    double taxRate,
+  ) async {
+    final byTablet = med.soldByStrip && med.tabletsPerStrip > 0;
+    final stripPrice = med.effectiveSellingPrice;
+    final tabletPrice = med.effectiveSellingPricePerTablet;
+    final available = batches.fold<int>(
+      0,
+      (s, b) => s + _availableInBatch(med, b),
+    );
+    final stripsCtrl = TextEditingController(text: '1');
+    final tabletsCtrl = TextEditingController(text: '0');
+    var selling = false;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final strips = int.tryParse(stripsCtrl.text.trim()) ?? 0;
+          final tablets = byTablet
+              ? (int.tryParse(tabletsCtrl.text.trim()) ?? 0)
+              : 0;
+          final totalQty = byTablet
+              ? strips * med.tabletsPerStrip + tablets
+              : strips;
+          final money = med.soldByStrip
+              ? strips * stripPrice + tablets * tabletPrice
+              : strips * stripPrice;
+          final tax = money * (taxRate / 100.0);
+          final total = money + tax;
+          final valid = totalQty > 0 && totalQty <= available && !selling;
+
+          Widget amountField({
+            required String label,
+            required TextEditingController ctrl,
+            required String priceText,
+          }) {
+            return Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: ctrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: label,
+                      helperText: priceText,
+                    ),
+                    onChanged: (_) => setModalState(() {}),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: () {
+                    final v = (int.tryParse(ctrl.text.trim()) ?? 0) - 1;
+                    ctrl.text = '${v < 0 ? 0 : v}';
+                    setModalState(() {});
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add_circle_outline),
+                  onPressed: () {
+                    final v = (int.tryParse(ctrl.text.trim()) ?? 0) + 1;
+                    ctrl.text = '$v';
+                    setModalState(() {});
+                  },
+                ),
+              ],
+            );
+          }
+
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    med.name,
+                    style: Theme.of(ctx).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    byTablet
+                        ? 'Stock: ${available ~/ med.tabletsPerStrip} strips'
+                              '${available % med.tabletsPerStrip > 0 ? ' + ${available % med.tabletsPerStrip} tablets' : ''}'
+                              ' ($available tablets)'
+                        : 'Stock: $available ${med.effectiveUnit}',
+                    style: TextStyle(color: Colors.grey.shade700),
+                  ),
+                  const SizedBox(height: 16),
+                  amountField(
+                    label: med.soldByStrip ? 'Strips' : 'Quantity',
+                    ctrl: stripsCtrl,
+                    priceText:
+                        '$currency${stripPrice.toStringAsFixed(2)} / ${med.effectiveUnit}',
+                  ),
+                  if (byTablet) ...[
+                    const SizedBox(height: 12),
+                    amountField(
+                      label: 'Tablets',
+                      ctrl: tabletsCtrl,
+                      priceText:
+                          '$currency${tabletPrice.toStringAsFixed(2)} / Tablet',
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  if (totalQty > available)
+                    Text(
+                      'Not enough stock. Maximum is $available '
+                      '${byTablet ? 'tablets' : med.effectiveUnit}.',
+                      style: TextStyle(
+                        color: Colors.red.shade800,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.teal.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (med.soldByStrip)
+                          Text(
+                            '$strips strip${strips == 1 ? '' : 's'}'
+                            '${byTablet ? ' + $tablets tablet${tablets == 1 ? '' : 's'}' : ''}'
+                            ' = $currency${money.toStringAsFixed(2)}',
+                          ),
+                        if (taxRate > 0)
+                          Text('Tax: $currency${tax.toStringAsFixed(2)}'),
+                        Text(
+                          'Money: $currency${total.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.teal,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: valid
+                              ? () {
+                                  _addLinesToCart(
+                                    _allocate(
+                                      med,
+                                      batches,
+                                      strips,
+                                      tablets,
+                                      money,
+                                    ),
+                                  );
+                                  Navigator.pop(ctx);
+                                }
+                              : null,
+                          child: const Text('Add to Cart'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: valid
+                              ? () async {
+                                  final lines = _allocate(
+                                    med,
+                                    batches,
+                                    strips,
+                                    tablets,
+                                    money,
+                                  );
+                                  if (med.requiresPrescription) {
+                                    // Rx details are collected at checkout.
+                                    _addLinesToCart(lines);
+                                    Navigator.pop(ctx);
+                                    await _openCheckoutSheet(
+                                      context,
+                                      currency,
+                                      taxRate,
+                                    );
+                                    return;
+                                  }
+                                  setModalState(() => selling = true);
+                                  await _completeDirectSale(
+                                    lines,
+                                    money,
+                                    tax,
+                                    total,
+                                  );
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                }
+                              : null,
+                          child: selling
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text('Complete Sell'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    stripsCtrl.dispose();
+    tabletsCtrl.dispose();
+  }
+
+  /// Finish a sale for just these lines, cash, and show the receipt.
+  Future<void> _completeDirectSale(
+    List<_CartLine> lines,
+    double subtotal,
+    double tax,
+    double total,
+  ) async {
+    final user = ref.read(currentUserProvider).valueOrNull;
+    if (user == null) return;
+    final sale = Sale(
+      id: const Uuid().v4(),
+      receiptNumber:
+          'RCP-${DateFormat('yyMMdd-HHmmss').format(DateTime.now())}',
+      cashierId: user.uid,
+      cashierName: user.name,
+      items: lines.map(_saleItem).toList(),
+      subtotal: subtotal,
+      taxAmount: tax,
+      totalAmount: total,
+      paymentMethod: AppConstants.paymentCash,
+      amountTendered: total,
+      changeDue: 0,
+      createdAt: DateTime.now(),
+      syncStatus: SyncStatus.pending,
+    );
+    final savedSale = await ref.read(syncServiceProvider).submitSale(sale);
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ReceiptScreen(sale: savedSale)),
+    );
   }
 
   Future<void> _openCheckoutSheet(
@@ -292,42 +660,23 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                       contentPadding: EdgeInsets.zero,
                       title: Text(line.medicine.name),
                       subtitle: Text(
-                        'Batch ${line.batch.batchNumber} • $currency${line.medicine.effectiveSellingPrice.toStringAsFixed(2)}${line.medicine.soldByStrip ? ' / strip' : ''}',
+                        '${line.displayAmount} • Batch ${line.batch.batchNumber}',
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          IconButton(
-                            icon: const Icon(Icons.remove_circle_outline),
-                            onPressed: () {
-                              setModalState(() {
-                                if (line.quantity <= 1) {
-                                  _cart.remove(line.batch.id);
-                                } else {
-                                  _cart[line.batch.id] = line.copyWith(
-                                    quantity: line.quantity - 1,
-                                  );
-                                }
-                              });
-                              setState(() {});
-                              if (_cart.isEmpty) Navigator.pop(ctx);
-                            },
-                          ),
                           Text(
-                            '${line.quantity}',
+                            '$currency${line.lineTotal.toStringAsFixed(2)}',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.add_circle_outline),
+                            icon: const Icon(Icons.delete_outline),
                             onPressed: () {
-                              if (line.quantity < line.batch.quantity) {
-                                setModalState(() {
-                                  _cart[line.batch.id] = line.copyWith(
-                                    quantity: line.quantity + 1,
-                                  );
-                                });
-                                setState(() {});
-                              }
+                              setModalState(() {
+                                _cart.remove(line.batch.id);
+                              });
+                              setState(() {});
+                              if (_cart.isEmpty) Navigator.pop(ctx);
                             },
                           ),
                         ],
@@ -499,23 +848,7 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                         receiptNumber: receiptNo,
                         cashierId: user.uid,
                         cashierName: user.name,
-                        items: _cart.values
-                            .map(
-                              (l) => SaleItem(
-                                medicineId: l.medicine.id,
-                                medicineName: l.medicine.name,
-                                batchId: l.batch.id,
-                                batchNumber: l.batch.batchNumber,
-                                quantity: l.quantity,
-                                soldByStrip: l.medicine.soldByStrip,
-                                unitPrice: l.medicine.effectiveSellingPrice,
-                                // Cashiers never see buying prices; the
-                                // server records cost in admin-only
-                                // sale_costs when the sale syncs.
-                                costPrice: 0,
-                              ),
-                            )
-                            .toList(),
+                        items: _cart.values.map(_saleItem).toList(),
                         subtotal: subtotal,
                         taxAmount: tax,
                         totalAmount: total,
@@ -554,7 +887,7 @@ class _CashierPosScreenState extends ConsumerState<CashierPosScreen> {
                         ),
                       );
                     },
-                    child: const Text('Complete Sale & Issue Receipt'),
+                    child: const Text('Complete Sell'),
                   ),
                 ],
               ),

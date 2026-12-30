@@ -11,6 +11,10 @@ class MedicineBatch {
   final String boughtFrom; // where this batch was bought (supplier name)
   final DateTime receivedAt;
 
+  /// Tablets left in one opened strip (selling single tablets opens a
+  /// strip; the rest stays sellable). [quantity] counts whole strips.
+  final int openTablets;
+
   const MedicineBatch({
     required this.id,
     required this.medicineId,
@@ -21,7 +25,12 @@ class MedicineBatch {
     required this.supplierId,
     this.boughtFrom = '',
     required this.receivedAt,
+    this.openTablets = 0,
   });
+
+  /// All sellable tablets in this batch for a by-strip medicine.
+  int totalTablets(int tabletsPerStrip) =>
+      quantity * tabletsPerStrip + openTablets;
 
   // Expiry dates are picked as calendar dates (midnight), so compare by
   // date: a batch expiring today is still usable today.
@@ -63,6 +72,7 @@ class MedicineBatch {
       supplierId: map['supplierId'] as String? ?? '',
       boughtFrom: map['boughtFrom'] as String? ?? '',
       receivedAt: _parseDate(map['receivedAt']),
+      openTablets: (map['openTablets'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -79,6 +89,7 @@ class MedicineBatch {
       'supplierId': supplierId,
       'boughtFrom': boughtFrom,
       'receivedAt': Timestamp.fromDate(receivedAt),
+      'openTablets': openTablets,
     };
   }
 
@@ -92,6 +103,7 @@ class MedicineBatch {
       'supplierId': supplierId,
       'boughtFrom': boughtFrom,
       'receivedAt': receivedAt.toIso8601String(),
+      'openTablets': openTablets,
     };
   }
 
@@ -102,6 +114,7 @@ class MedicineBatch {
     double? costPrice,
     String? supplierId,
     String? boughtFrom,
+    int? openTablets,
   }) {
     return MedicineBatch(
       id: id,
@@ -113,6 +126,7 @@ class MedicineBatch {
       supplierId: supplierId ?? this.supplierId,
       boughtFrom: boughtFrom ?? this.boughtFrom,
       receivedAt: receivedAt,
+      openTablets: openTablets ?? this.openTablets,
     );
   }
 

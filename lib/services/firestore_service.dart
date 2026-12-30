@@ -588,10 +588,15 @@ class FirestoreService {
 
       if (!haveSaleCost.contains(doc.id)) {
         final costItems = rawItems.map((item) {
+          // New by-strip sales count quantity in tablets, so their cost
+          // is per tablet; legacy sales already carry per-strip cost.
+          final tps = (item['tabletsPerStrip'] as num?)?.toInt() ?? 0;
+          final batchCost = batchCostById[item['batchId']] ?? 0.0;
           final cost =
               (item['costPrice'] as num?)?.toDouble() ??
-              batchCostById[item['batchId']] ??
-              0.0;
+              (item['soldByStrip'] == true && tps > 0
+                  ? batchCost / tps
+                  : batchCost);
           return {
             'medicineId': item['medicineId'],
             'batchId': item['batchId'],

@@ -5,10 +5,22 @@ class SaleItem {
   final String medicineName;
   final String batchId;
   final String batchNumber;
-  final int quantity; // strips, when soldByStrip is true
+
+  /// Total tablets for by-strip medicines (strips x tabletsPerStrip +
+  /// tablets), plain units otherwise. Legacy sales recorded strips here.
+  final int quantity;
   final bool soldByStrip;
   final double unitPrice;
   final double costPrice;
+
+  /// How the amount was entered: whole strips + single tablets.
+  final int strips;
+  final int tablets;
+  final int tabletsPerStrip;
+
+  /// Exact money for this line (strips x strip price + tablets x tablet
+  /// price). 0 on legacy sales, where unitPrice x quantity is used.
+  final double amount;
 
   const SaleItem({
     required this.medicineId,
@@ -19,9 +31,25 @@ class SaleItem {
     this.soldByStrip = false,
     required this.unitPrice,
     required this.costPrice,
+    this.strips = 0,
+    this.tablets = 0,
+    this.tabletsPerStrip = 0,
+    this.amount = 0,
   });
 
-  double get lineTotal => unitPrice * quantity;
+  double get lineTotal => amount > 0 ? amount : unitPrice * quantity;
+
+  /// "2 strips + 5 tablets", "3 strips", "5 tablets", or "x3" for units.
+  String get displayAmount {
+    if (!soldByStrip) return 'x$quantity';
+    final s = strips > 0 ? '$strips strip${strips == 1 ? '' : 's'}' : '';
+    final tb = tablets > 0 ? '$tablets tablet${tablets == 1 ? '' : 's'}' : '';
+    if (s.isNotEmpty && tb.isNotEmpty) return '$s + $tb';
+    if (s.isNotEmpty) return s;
+    if (tb.isNotEmpty) return tb;
+    return 'x$quantity strips'; // legacy sale
+  }
+
   double get lineCost => costPrice * quantity;
   double get lineProfit => lineTotal - lineCost;
 
@@ -35,6 +63,10 @@ class SaleItem {
       soldByStrip: map['soldByStrip'] as bool? ?? false,
       unitPrice: (map['unitPrice'] as num?)?.toDouble() ?? 0.0,
       costPrice: (map['costPrice'] as num?)?.toDouble() ?? 0.0,
+      strips: (map['strips'] as num?)?.toInt() ?? 0,
+      tablets: (map['tablets'] as num?)?.toInt() ?? 0,
+      tabletsPerStrip: (map['tabletsPerStrip'] as num?)?.toInt() ?? 0,
+      amount: (map['amount'] as num?)?.toDouble() ?? 0.0,
     );
   }
 
@@ -51,6 +83,10 @@ class SaleItem {
       'quantity': quantity,
       'soldByStrip': soldByStrip,
       'unitPrice': unitPrice,
+      'strips': strips,
+      'tablets': tablets,
+      'tabletsPerStrip': tabletsPerStrip,
+      'amount': amount,
     };
   }
 }

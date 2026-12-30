@@ -116,15 +116,21 @@ void main() {
       createdAt: when,
     );
 
+    // 2 strips + 5 tablets of a 10-tablet strip = 25 tablets,
+    // money = 2 x 25 + 5 x 3 = 65.
     const stripItem = SaleItem(
       medicineId: 'm1',
       medicineName: 'Amoxicillin',
       batchId: 'b1',
       batchNumber: 'B1',
-      quantity: 3,
+      quantity: 25,
       soldByStrip: true,
-      unitPrice: 25,
-      costPrice: 10,
+      unitPrice: 2.6,
+      costPrice: 1,
+      strips: 2,
+      tablets: 5,
+      tabletsPerStrip: 10,
+      amount: 65,
     );
 
     test('year filter keeps this year and drops last year', () {
@@ -139,7 +145,7 @@ void main() {
       expect(filterSalesByPeriod(sales, SalesPeriod.month, now: now).length, 1);
     });
 
-    test('summarizes strips sold per drug, most-sold first', () {
+    test('summarizes tablets sold per drug, most-sold first', () {
       final sales = [
         saleAt(DateTime(2026, 12, 29), [stripItem]),
         saleAt(DateTime(2026, 12, 29), [
@@ -157,9 +163,9 @@ void main() {
       ];
       final summary = summarizeDrugSales(sales);
       expect(summary.first.medicineName, 'Amoxicillin');
-      expect(summary.first.quantity, 6);
-      expect(summary.first.unitLabel, 'strips');
-      expect(summary.first.amount, 150);
+      expect(summary.first.quantity, 50);
+      expect(summary.first.unitLabel, 'tablets');
+      expect(summary.first.amount, 130);
       expect(summary.last.quantity, 1);
       expect(summary.last.unitLabel, 'units');
     });
@@ -189,6 +195,50 @@ void main() {
       // No tablet price registered: strip price / tablets per strip.
       expect(med.effectiveSellingPricePerTablet, 3);
       expect(med.toMap()['boughtFrom'], 'Supplier A');
+    });
+  });
+
+  group('Sell by strip and tablet', () {
+    test('amount text and money for strips + tablets', () {
+      const item = SaleItem(
+        medicineId: 'm1',
+        medicineName: 'Amoxicillin',
+        batchId: 'b1',
+        batchNumber: 'B1',
+        quantity: 25,
+        soldByStrip: true,
+        unitPrice: 2.6,
+        costPrice: 0,
+        strips: 2,
+        tablets: 5,
+        tabletsPerStrip: 10,
+        amount: 65,
+      );
+      expect(item.displayAmount, '2 strips + 5 tablets');
+      expect(item.lineTotal, 65);
+      final map = item.toMap();
+      expect(map['strips'], 2);
+      expect(map['tablets'], 5);
+      expect(map.containsKey('costPrice'), isFalse);
+      final back = SaleItem.fromMap(map);
+      expect(back.displayAmount, '2 strips + 5 tablets');
+      expect(back.lineTotal, 65);
+    });
+
+    test('opened strip keeps remaining tablets in stock', () {
+      final batch = MedicineBatch(
+        id: 'b1',
+        medicineId: 'm1',
+        batchNumber: 'B1',
+        quantity: 9,
+        expiryDate: DateTime(2027),
+        costPrice: 10,
+        supplierId: 's1',
+        receivedAt: DateTime(2026, 12, 30),
+        openTablets: 5,
+      );
+      expect(batch.totalTablets(10), 95);
+      expect(batch.toMap()['openTablets'], 5);
     });
   });
 

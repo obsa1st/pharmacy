@@ -190,6 +190,9 @@ export const processSale = onCall(async (request) => {
     // multiple sale lines, updating it once per line from the same snapshot
     // would overwrite the earlier deduction and under-decrement stock.
     const qtyByBatch = new Map<string, number>();
+    // By-strip sales count quantity in tablets; tabletsPerStrip lets the
+    // server convert back to whole strips + opened-strip remainder.
+    const tabletsPerStripByBatch = new Map<string, number>();
     for (const item of sale.items) {
       const batchId = item.batchId as string;
       const qtySold = Number(item.quantity);
@@ -200,6 +203,9 @@ export const processSale = onCall(async (request) => {
         );
       }
       qtyByBatch.set(batchId, (qtyByBatch.get(batchId) || 0) + qtySold);
+      if (item.soldByStrip && Number(item.tabletsPerStrip) > 0) {
+        tabletsPerStripByBatch.set(batchId, Number(item.tabletsPerStrip));
+      }
       if (item.medicineId) {
         lowStockMedicineIds.add(item.medicineId as string);
       }
@@ -226,22 +232,34 @@ export const processSale = onCall(async (request) => {
       const bSnap = batchSnapshots.get(batchId);
       const costSnap = batchCostSnapshots.get(batchId);
       const legacyCost = Number(bSnap?.data()?.costPrice || 0);
-      costByBatch.set(
-        batchId,
-        costSnap?.exists
-          ? Number(costSnap.data()?.costPrice || 0)
-          : legacyCost,
-      );
+      const batchCostPerStrip = costSnap?.exists
+        ? Number(costSnap.data()?.costPrice || 0)
+        : legacyCost;
+      const tps = tabletsPerStripByBatch.get(batchId) || 0;
+      // Sale quantity is tablets for by-strip sales, so the recorded
+      // cost is per tablet; whole-strip legacy sales keep per-strip.
+      costByBatch.set(batchId, tps > 0 ? batchCostPerStrip / tps : batchCostPerStrip);
 
       if (bSnap && bSnap.exists) {
         const currentQty = Number(bSnap.data()?.quantity || 0);
-        const newQty = currentQty - qtySold;
-        if (newQty < 0) {
-          stockDiscrepancy = true;
+        const batchUpdate: Record<string, any> = {};
+        if (tps > 0) {
+          const available =
+            currentQty * tps + Number(bSnap.data()?.openTablets || 0);
+          const remaining = available - qtySold;
+          if (remaining < 0) {
+            stockDiscrepancy = true;
+          }
+          const clamped = Math.max(0, remaining);
+          batchUpdate.quantity = Math.floor(clamped / tps);
+          batchUpdate.openTablets = clamped % tps;
+        } else {
+          const newQty = currentQty - qtySold;
+          if (newQty < 0) {
+            stockDiscrepancy = true;
+          }
+          batchUpdate.quantity = Math.max(0, newQty);
         }
-        const batchUpdate: Record<string, any> = {
-          quantity: Math.max(0, newQty),
-        };
         // Clean a legacy buying price off the cashier-readable batch
         // document, preserving it in admin-only batch_costs.
         if ('costPrice' in (bSnap.data() || {})) {

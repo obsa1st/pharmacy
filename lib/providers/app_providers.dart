@@ -89,12 +89,26 @@ final effectiveBatchesProvider = FutureProvider<List<MedicineBatch>>((
   // sync notification (online/offline toggles, syncing flag, ...).
   ref.watch(syncServiceProvider.select((s) => s.state.pendingCount));
   final reserved = await LocalDbService.instance.getReservedQuantitiesByBatch();
+  // Reserved quantity is tablets for by-strip medicines, units otherwise.
+  final meds = ref.watch(medicinesProvider).valueOrNull ?? [];
+  final tabletsPerStripByMed = {
+    for (final m in meds)
+      if (m.soldByStrip && m.tabletsPerStrip > 0) m.id: m.tabletsPerStrip,
+  };
 
   return batches.map((b) {
     final resQty = reserved[b.id] ?? 0;
     if (resQty == 0) return b;
-    final adjusted = (b.quantity - resQty).clamp(0, b.quantity);
-    return b.copyWith(quantity: adjusted);
+    final tps = tabletsPerStripByMed[b.medicineId];
+    if (tps == null) {
+      final adjusted = (b.quantity - resQty).clamp(0, b.quantity);
+      return b.copyWith(quantity: adjusted);
+    }
+    final remaining = (b.totalTablets(tps) - resQty).clamp(
+      0,
+      b.totalTablets(tps),
+    );
+    return b.copyWith(quantity: remaining ~/ tps, openTablets: remaining % tps);
   }).toList();
 });
 

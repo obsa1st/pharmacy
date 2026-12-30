@@ -41,7 +41,15 @@ class AdminDashboardScreen extends ConsumerWidget {
           sum +
           s.items
               .where((i) => i.soldByStrip)
-              .fold<int>(0, (a, i) => a + i.quantity),
+              .fold<int>(
+                0,
+                (a, i) =>
+                    a +
+                    i.strips +
+                    (i.tabletsPerStrip > 0
+                        ? i.tablets ~/ i.tabletsPerStrip
+                        : (i.strips == 0 && i.tablets == 0 ? i.quantity : 0)),
+              ),
     );
 
     final stockByMed = <String, int>{};

@@ -69,11 +69,14 @@ class _CashierStockScreenState extends ConsumerState<CashierStockScreen> {
                   final activeQty = medBatches
                       .where((b) => !b.isExpired)
                       .fold<int>(0, (s, b) => s + b.quantity);
+                  final openTablets = medBatches
+                      .where((b) => !b.isExpired)
+                      .fold<int>(0, (s, b) => s + b.openTablets);
                   final unitLabel = med.soldByStrip ? 'strips' : med.unit;
                   return Card(
                     child: ExpansionTile(
                       leading: CircleAvatar(
-                        backgroundColor: activeQty == 0
+                        backgroundColor: activeQty == 0 && openTablets == 0
                             ? Colors.red.shade100
                             : Colors.teal.shade100,
                         child: Text(
@@ -86,7 +89,7 @@ class _CashierStockScreenState extends ConsumerState<CashierStockScreen> {
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       subtitle: Text(
-                        '${med.genericName} • Stock: $activeQty $unitLabel',
+                        '${med.genericName} • Stock: $activeQty $unitLabel${openTablets > 0 ? ' + $openTablets tablets' : ''}',
                       ),
                       children: [
                         if (medBatches.isEmpty)

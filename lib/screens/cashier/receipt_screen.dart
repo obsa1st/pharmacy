@@ -99,7 +99,7 @@ class ReceiptScreen extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            '${item.medicineName} x${item.quantity}${item.soldByStrip ? ' strips' : ''} (B:${item.batchNumber})',
+                            '${item.medicineName} ${item.displayAmount} (B:${item.batchNumber})',
                           ),
                         ),
                         Text('$currency${item.lineTotal.toStringAsFixed(2)}'),
@@ -171,7 +171,10 @@ class ReceiptScreen extends ConsumerWidget {
             pw.Text(
               pharmacyName,
               textAlign: pw.TextAlign.center,
-              style: const pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+              style: const pw.TextStyle(
+                fontSize: 16,
+                fontWeight: pw.FontWeight.bold,
+              ),
             ),
             pw.Text('Receipt: ${sale.receiptNumber}'),
             pw.Text(
@@ -185,7 +188,7 @@ class ReceiptScreen extends ConsumerWidget {
                 children: [
                   pw.Expanded(
                     child: pw.Text(
-                      '${item.medicineName} x${item.quantity}${item.soldByStrip ? ' strips' : ''}',
+                      '${item.medicineName} ${item.displayAmount}',
                     ),
                   ),
                   pw.Text('$currency${item.lineTotal.toStringAsFixed(2)}'),
@@ -227,7 +230,7 @@ class ReceiptScreen extends ConsumerWidget {
       ..writeln('---');
     for (final item in sale.items) {
       buffer.writeln(
-        '${item.medicineName} x${item.quantity}${item.soldByStrip ? ' strips' : ''} = $currency${item.lineTotal.toStringAsFixed(2)}',
+        '${item.medicineName} ${item.displayAmount} = $currency${item.lineTotal.toStringAsFixed(2)}',
       );
     }
     buffer
